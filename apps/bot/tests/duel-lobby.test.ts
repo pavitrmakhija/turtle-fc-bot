@@ -15,6 +15,17 @@ import {
   type ActiveDraftRound,
   type DuelLobbySession,
 } from "../src/modules/football/duel-lobby-ui.js";
+import {
+  OPEN_PLAY_MOVES,
+  renderGoalFrame,
+  resolveOpenPlayMoment,
+  resolveSetPieceMoment,
+} from "../src/modules/football/real-duel-rules.js";
+import {
+  buildRealDuelBroadcastView,
+  buildSecretControlView,
+  type RealDuelTurnState,
+} from "../src/modules/football/real-duel-ui.js";
 import type { MatchSimulationResult } from "../src/modules/football/embeds.js";
 import {
   buildMatchTimelineSteps,
@@ -164,8 +175,110 @@ test("pickAsymmetricDraftCandidates produces wide unfair OVR spreads without bal
   assert.ok(sawAsymmetricGap, "expected asymmetric OVR gaps between teams");
 });
 
-test("duelCommand exposes draft (1v1-5v5) and squad subcommands", () => {
+test("duelCommand exposes draft, real-duel, and squad subcommands", () => {
   const json = duelCommand.toJSON();
   const subs = (json.options ?? []).map((o) => o.name);
-  assert.deepEqual(subs, ["draft", "squad"]);
+  assert.deepEqual(subs, ["draft", "real-duel", "squad"]);
+});
+
+test("Real-Duel open-play RPS counters stop matching attacks across Attack, Midfield, and Defense", () => {
+  const mkPlayer = (shortName: string, overall: number): Player =>
+    ({ id: 1, name: shortName, shortName, overall, exactPos: "ST", sho: overall, pac: overall, pas: overall, dri: overall, def: overall, phy: overall }) as Player;
+
+  const atk = mkPlayer("Mbappe", 91);
+  const def = mkPlayer("Saliba", 87);
+  const gk = mkPlayer("Courtois", 90);
+
+  for (const zone of ["ATTACK", "MIDFIELD", "DEFENSE"] as const) {
+    for (const defMove of OPEN_PLAY_MOVES[zone].defense) {
+      const res = resolveOpenPlayMoment({
+        zone,
+        attackMoveId: defMove.beats!,
+        defenseMoveId: defMove.id,
+        attacker: atk,
+        defender: def,
+        goalkeeper: gk,
+      });
+      assert.equal(res.scored, false);
+      assert.equal(res.wonPossession, false);
+      assert.equal(res.headline, "COUNTERED!");
+    }
+  }
+
+  const foulRes = resolveOpenPlayMoment({
+    zone: "ATTACK",
+    attackMoveId: "skill",
+    defenseMoveId: "slide_tackle",
+    attacker: atk,
+    defender: def,
+    goalkeeper: gk,
+    rng: () => 0.2,
+  });
+  assert.equal(foulRes.triggeredSetPiece, "PENALTY");
+});
+
+test("Real-Duel penalty/freekick visual goal grid turns green privately and hides from broadcast", () => {
+  const mkPlayer = (shortName: string, overall: number): Player =>
+    ({ id: 1, name: shortName, shortName, overall, exactPos: "ST", sho: overall }) as Player;
+
+  const shooter = mkPlayer("Messi", 93);
+  const defender = mkPlayer("Rudiger", 88);
+  const gk = mkPlayer("Alisson", 89);
+
+  const frame = renderGoalFrame("upper_right");
+  assert.ok(frame.includes("🟩"));
+
+  const turn: RealDuelTurnState = {
+    id: "t1",
+    turnNumber: 3,
+    totalTurns: 8,
+    minuteLabel: "35'",
+    attackSide: "HOME",
+    kind: "PENALTY",
+    attacker: shooter,
+    defender,
+    goalkeeper: gk,
+    homeScore: 1,
+    awayScore: 1,
+    homeName: "Blue",
+    awayName: "Red",
+    deadlineUnix: 1700000000,
+    atkChoice: null,
+    shotType: "chip",
+    atkCorner: "upper_right",
+    defChoice: null,
+    history: [],
+  };
+
+  const secretShooter = buildSecretControlView(turn, "HOME");
+  assert.ok(secretShooter.embeds[0]!.data.description!.includes("Upper Right"));
+  const shotButtons = secretShooter.components[0]!.components.map((c) => c.toJSON());
+  assert.equal(shotButtons[1]!.style, ButtonStyle.Success); // chip turned green
+  const topCornerButtons = secretShooter.components[1]!.components.map((c) => c.toJSON());
+  assert.equal(topCornerButtons[2]!.style, ButtonStyle.Success); // upper_right turned green
+
+  const broadcast = buildRealDuelBroadcastView(turn);
+  const broadcastJson = JSON.stringify(broadcast.embeds[0]!.toJSON());
+  assert.ok(!broadcastJson.includes("Upper Right"));
+  assert.ok(!broadcastJson.includes("Chip Keeper"));
+
+  const chipCaught = resolveSetPieceMoment({
+    kind: "PENALTY",
+    shotType: "chip",
+    shooterCorner: "upper_right",
+    keeperCorner: "middle",
+    shooter,
+    goalkeeper: gk,
+  });
+  assert.equal(chipCaught.scored, false);
+
+  const chipScored = resolveSetPieceMoment({
+    kind: "PENALTY",
+    shotType: "chip",
+    shooterCorner: "upper_right",
+    keeperCorner: "lower_left",
+    shooter,
+    goalkeeper: gk,
+  });
+  assert.equal(chipScored.scored, true);
 });

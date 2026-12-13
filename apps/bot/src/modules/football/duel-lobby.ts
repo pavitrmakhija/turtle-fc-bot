@@ -22,13 +22,15 @@ import {
   DRAFT_VOTE_SECONDS,
   DUEL_COIN_REWARDS,
   type ActiveDraftRound,
+  type DuelGameplayMode,
   type DuelLobbySession,
   type DuelTeamSize,
 } from "./duel-lobby-ui.js";
 import { streamLiveMatchSimulation } from "./live-match.js";
+import { startRealDuelMatch } from "./real-duel.js";
 import { recordTaskEvent } from "./tasks.js";
 
-export { DUEL_COIN_REWARDS, formatVoteSlots, type DuelTeamSize } from "./duel-lobby-ui.js";
+export { DUEL_COIN_REWARDS, formatVoteSlots, type DuelGameplayMode, type DuelTeamSize } from "./duel-lobby-ui.js";
 
 const activeLobbies = new Map<string, DuelLobbySession>();
 const channelToLobby = new Map<string, string>();
@@ -98,6 +100,23 @@ async function finishDraftAndSimulate(ctx: BotContext, session: DuelLobbySession
 
   const homeName = session.homeManager ? `🔵 Home (${session.homeManager.shortName})` : "🔵 Team Home";
   const awayName = session.awayManager ? `🔴 Away (${session.awayManager.shortName})` : "🔴 Team Away";
+
+  if (session.gameplay === "real_duel") {
+    await startRealDuelMatch({
+      ctx,
+      id: session.id,
+      channelId: session.channelId,
+      messageId: session.messageId,
+      teamSize: session.teamSize,
+      homeName,
+      awayName,
+      homeTeam: session.homeTeam,
+      awayTeam: session.awayTeam,
+      homePicks: session.homePicks,
+      awayPicks: session.awayPicks,
+    });
+    return;
+  }
 
   let sim: MatchSimulationResult;
   try {
@@ -262,6 +281,7 @@ export async function startDuelLobby(
   interaction: ChatInputCommandInteraction,
   ctx: BotContext,
   teamSize: DuelTeamSize,
+  gameplay: DuelGameplayMode = "simulation",
 ) {
   if (!interaction.guild) {
     await interaction.reply({ content: "Duel lobbies can only be hosted in a server.", ephemeral: true });
@@ -281,6 +301,7 @@ export async function startDuelLobby(
     messageId: "",
     hostId: interaction.user.id,
     teamSize,
+    gameplay,
     status: "LOBBY",
     homeTeam: [{ userId: interaction.user.id, username: interaction.user.username }],
     awayTeam: [],

@@ -2,6 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from "disc
 import type { Manager, Player } from "@turtle/database";
 
 export type DuelTeamSize = 1 | 2 | 3 | 4 | 5;
+export type DuelGameplayMode = "simulation" | "real_duel";
 
 export const DUEL_COIN_REWARDS: Record<DuelTeamSize, number> = {
   1: 50,
@@ -44,6 +45,7 @@ export interface DuelLobbySession {
   messageId: string;
   hostId: string;
   teamSize: DuelTeamSize;
+  gameplay: DuelGameplayMode;
   status: "LOBBY" | "DRAFTING" | "FINISHED";
   homeTeam: LobbyParticipant[];
   awayTeam: LobbyParticipant[];
@@ -79,15 +81,20 @@ function formatTeamRoster(list: LobbyParticipant[], size: number): string {
 export function buildLobbyView(session: DuelLobbySession) {
   const reward = DUEL_COIN_REWARDS[session.teamSize];
   const modeLabel = `${session.teamSize}v${session.teamSize}`;
+  const gameplayLabel = session.gameplay === "real_duel" ? "Real-Duel (RPS + Set-Pieces)" : "Simulation (3s Live Match)";
+  const gameplayDesc =
+    session.gameplay === "real_duel"
+      ? `then battle manually with **secret DM / private RPS tactics & visual Penalty/Freekick corners**!`
+      : `then battle in a **minute-by-minute live simulation**.`;
   const totalJoined = session.homeTeam.length + session.awayTeam.length;
   const maxTotal = session.teamSize * 2;
 
   const embed = new EmbedBuilder()
-    .setTitle(`🏟️ Stadium Duel Lobby  •  ${modeLabel}`)
-    .setColor(0x22c55e)
+    .setTitle(`🏟️ Stadium Duel Lobby  •  ${modeLabel}  •  ${gameplayLabel}`)
+    .setColor(session.gameplay === "real_duel" ? 0xf97316 : 0x22c55e)
     .setDescription(
       `Type **` + "`-j`" + `** or click **Join** below to enter the stadium!\n` +
-        `Draft **11 Players + 1 Manager** (10s green-tick voting) then battle in a **minute-by-minute live simulation**.\n\n` +
+        `Draft **11 Players + 1 Manager** (10s green-tick voting) ${gameplayDesc}\n\n` +
         `**Win Reward:** 🪙 \`${reward} Coins\` per winner`,
     )
     .addFields(

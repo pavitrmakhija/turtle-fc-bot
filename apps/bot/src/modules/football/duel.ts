@@ -9,7 +9,7 @@ import {
 } from "discord.js";
 import type { Prisma } from "@turtle/database";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { type DuelTeamSize, startDuelLobby } from "./duel-lobby.js";
+import { type DuelGameplayMode, type DuelTeamSize, startDuelLobby } from "./duel-lobby.js";
 import type { MatchSimulationResult } from "./embeds.js";
 import { streamLiveMatchSimulation } from "./live-match.js";
 import { awardMatchCoins } from "./shop.js";
@@ -68,7 +68,35 @@ export const duelCommand: SlashCommand = {
       .addSubcommand((sub) =>
         sub
           .setName("draft")
-          .setDescription("Open a 1v1–5v5 Stadium Draft Duel lobby (-j to join, 10s voting)")
+          .setDescription("Open a 1v1–5v5 Stadium Draft Duel lobby (Simulation or Real-Duel)")
+          .addIntegerOption((o) =>
+            o
+              .setName("mode")
+              .setDescription("Match format")
+              .addChoices(
+                { name: "1v1 (50 Coins)", value: 1 },
+                { name: "2v2 (75 Coins each)", value: 2 },
+                { name: "3v3 (100 Coins each)", value: 3 },
+                { name: "4v4 (125 Coins each)", value: 4 },
+                { name: "5v5 (150 Coins each)", value: 5 },
+              )
+              .setRequired(true),
+          )
+          .addStringOption((o) =>
+            o
+              .setName("style")
+              .setDescription("Gameplay sub-mode (defaults to Simulation)")
+              .addChoices(
+                { name: "Simulation (3s Live Match)", value: "simulation" },
+                { name: "Real-Duel (Manual Secret RPS + Penalties)", value: "real_duel" },
+              )
+              .setRequired(false),
+          ),
+      )
+      .addSubcommand((sub) =>
+        sub
+          .setName("real-duel")
+          .setDescription("1v1–5v5 Stadium Draft + interactive Rock-Paper-Scissors & Penalty/Freekick mode")
           .addIntegerOption((o) =>
             o
               .setName("mode")
@@ -100,7 +128,13 @@ export const duelCommand: SlashCommand = {
     const sub = interaction.options.getSubcommand(true);
     if (sub === "draft") {
       const size = interaction.options.getInteger("mode", true) as DuelTeamSize;
-      await startDuelLobby(interaction, ctx, size);
+      const style = (interaction.options.getString("style") ?? "simulation") as DuelGameplayMode;
+      await startDuelLobby(interaction, ctx, size, style);
+      return;
+    }
+    if (sub === "real-duel") {
+      const size = interaction.options.getInteger("mode", true) as DuelTeamSize;
+      await startDuelLobby(interaction, ctx, size, "real_duel");
       return;
     }
 

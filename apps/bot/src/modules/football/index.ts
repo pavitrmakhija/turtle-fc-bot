@@ -4,6 +4,7 @@ import { completionCommand } from "./completion.js";
 import { draftCommand, handleDraftButton, handleDraftSelect, teamCommand } from "./draft.js";
 import { duelCommand, handleDuelButton } from "./duel.js";
 import { handleDuelJoinMessage, handleDuelLobbyButton } from "./duel-lobby.js";
+import { handleRealDuelButton } from "./real-duel.js";
 import {
   handleInventoryButton,
   handleInventorySelect,
@@ -53,6 +54,7 @@ export const footballModule: BotModule = {
     if (await handleTradeButton(interaction, ctx)) return true;
     if (await handleDraftButton(interaction, ctx)) return true;
     if (await handleDuelLobbyButton(interaction, ctx)) return true;
+    if (await handleRealDuelButton(interaction, ctx)) return true;
     if (await handleDuelButton(interaction, ctx)) return true;
     return false;
   },

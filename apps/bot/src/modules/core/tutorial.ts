@@ -48,10 +48,9 @@ const TUTORIAL_PAGES: TutorialPage[] = [
     title: "Jump Into The Stadium — Duel Mode",
     color: 0xf97316,
     description:
-      "Duel Mode offers **1v1, 2v2, 3v3, 4v4, and 5v5** team battles (`/duel draft`)!\n\n" +
-      "• Players join the lobby with **`-j`** or the **Join** button.\n" +
-      "• Once joined, a **Draft XI + 1 Manager** is built live: for every position (and Manager), your team gets **3 choices** and votes under **10 seconds each**!\n" +
-      "• A full match simulation runs with live stats & play-by-play, awarding **Coins** to the winners!",
+      "Duel Mode offers **1v1, 2v2, 3v3, 4v4, and 5v5** team battles in two ways:\n\n" +
+      "• **`/duel draft`** — Minute-by-minute **Simulation** after live 10s green-tick drafting (`-j` or **Join**).\n" +
+      "• **`/duel real-duel`** — **Manual Rock-Paper-Scissors Key Moments**! Attack (`Dribble`, `Pass Run`, `Skill Move`, `Pace Abuse`, plus Midfield & Defender moves) vs Defense counters, plus **Visual Penalty & Free Kick Corner Grids** sent secretly to your DMs / private panel!",
     fields: [
       {
         name: "🪙 Win Rewards by Mode",
