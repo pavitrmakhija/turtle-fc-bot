@@ -167,6 +167,7 @@ async function finishDraftAndSimulate(ctx: BotContext, session: DuelLobbySession
     homeName,
     awayName,
     sim,
+    store: ctx.store,
     editMessage: (payload) => updateLobbyMessage(ctx, session, payload),
     extraFinalFields: [{ name: "🪙 Stadium Rewards", value: rewardText, inline: false }],
   });

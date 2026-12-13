@@ -1,5 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { EmbedBuilder, type ActionRowBuilder, type ButtonBuilder } from "discord.js";
+import { fetchPlayerHighlightGif, VERIFIED_FOOTBALL_GIFS } from "../../core/tenor-gifs.js";
+import type { EphemeralStore } from "../../core/types.js";
 import { buildDuelResultEmbed, type MatchSimulationResult } from "./embeds.js";
 
 /** Delay between each minute update during a live match simulation. */
@@ -13,7 +15,17 @@ export interface MatchTimelineStep {
   awayScore: number;
   isGoal: boolean;
   isHalfTime: boolean;
+  playerName?: string;
+  gifUrl: string;
 }
+
+const GOAL_GIFS = [
+  VERIFIED_FOOTBALL_GIFS.finesse,
+  VERIFIED_FOOTBALL_GIFS.power,
+  VERIFIED_FOOTBALL_GIFS.driven,
+  VERIFIED_FOOTBALL_GIFS.chip,
+  VERIFIED_FOOTBALL_GIFS.trivela,
+] as const;
 
 const TENSE_MOMENTS = [
   "🔥 End-to-end tempo — both midfields fighting for every inch!",
@@ -22,23 +34,49 @@ const TENSE_MOMENTS = [
   "🎯 Sharp through-ball forces the defence to scramble back!",
 ];
 
-/** Builds chronological 90-minute live commentary beats from match-engine output. */
+/** Builds chronological 90-minute live commentary beats + matched GIFs from match-engine output. */
 export function buildMatchTimelineSteps(sim: MatchSimulationResult): MatchTimelineStep[] {
   const sorted = [...sim.events].sort((a, b) => a.minute - b.minute);
   const steps: MatchTimelineStep[] = [];
   let homeScore = 0;
   let awayScore = 0;
   let insertedHalfTime = false;
+  let goalCount = 0;
 
-  const pushBeat = (minute: number, headline: string, eventText: string, isGoal = false, isHalfTime = false) => {
-    steps.push({ minute, headline, eventText, homeScore, awayScore, isGoal, isHalfTime });
+  const pushBeat = (
+    minute: number,
+    headline: string,
+    eventText: string,
+    gifUrl: string,
+    isGoal = false,
+    isHalfTime = false,
+    playerName?: string,
+  ) => {
+    steps.push({
+      minute,
+      headline,
+      eventText,
+      homeScore,
+      awayScore,
+      isGoal,
+      isHalfTime,
+      ...(playerName ? { playerName } : {}),
+      gifUrl,
+    });
   };
 
   for (let i = 0; i < sorted.length; i++) {
     const ev = sorted[i]!;
     if (!insertedHalfTime && ev.minute > 45) {
       insertedHalfTime = true;
-      pushBeat(45, "HALF TIME", "⏸️ **45' — HALF TIME!** Managers deliver urgent touchline instructions.", false, true);
+      pushBeat(
+        45,
+        "HALF TIME",
+        "⏸️ **45' — HALF TIME!** Managers deliver urgent touchline instructions.",
+        VERIFIED_FOOTBALL_GIFS.kickoff,
+        false,
+        true,
+      );
     }
 
     if (ev.type === "GOAL") {
@@ -57,7 +95,16 @@ export function buildMatchTimelineSteps(sim: MatchSimulationResult): MatchTimeli
               ? "OFF THE BAR!"
               : "KEY MOMENT";
 
-    pushBeat(ev.minute, headline, ev.description, ev.type === "GOAL", false);
+    const gifUrl =
+      ev.type === "GOAL"
+        ? GOAL_GIFS[goalCount++ % GOAL_GIFS.length]!
+        : ev.type === "SAVE"
+          ? VERIFIED_FOOTBALL_GIFS.save
+          : ev.type === "WOODWORK"
+            ? VERIFIED_FOOTBALL_GIFS.woodwork
+            : VERIFIED_FOOTBALL_GIFS.trivela;
+
+    pushBeat(ev.minute, headline, ev.description, gifUrl, ev.type === "GOAL", false, ev.playerName);
   }
 
   // Ensure a tense multi-minute flow even in tight 0-0 / low-event games.
@@ -68,10 +115,17 @@ export function buildMatchTimelineSteps(sim: MatchSimulationResult): MatchTimeli
       if (steps.some((s) => Math.abs(s.minute - m) < 8)) continue;
       if (m === 45 && !insertedHalfTime) {
         insertedHalfTime = true;
-        pushBeat(45, "HALF TIME", "⏸️ **45' — HALF TIME!** Deadlock holds at the break.", false, true);
+        pushBeat(
+          45,
+          "HALF TIME",
+          "⏸️ **45' — HALF TIME!** Deadlock holds at the break.",
+          VERIFIED_FOOTBALL_GIFS.kickoff,
+          false,
+          true,
+        );
       } else {
         const text = TENSE_MOMENTS[idx % TENSE_MOMENTS.length]!;
-        pushBeat(m, "TENSE SPELL", `⏱️ **${m}'** — ${text}`);
+        pushBeat(m, "TENSE SPELL", `⏱️ **${m}'** — ${text}`, GOAL_GIFS[idx % GOAL_GIFS.length]!);
       }
     }
     steps.sort((a, b) => a.minute - b.minute);
@@ -118,6 +172,7 @@ function buildLiveTickEmbed(
         `> ${spotlight.replaceAll("\n", "\n> ")}`,
     )
     .addFields({ name: "🎙️ Live Commentary", value: feedLines, inline: false })
+    .setImage(step ? step.gifUrl : VERIFIED_FOOTBALL_GIFS.kickoff)
     .setFooter({ text: "Next minute update in 3 seconds..." });
 }
 
@@ -129,20 +184,36 @@ export type MessageEditor = (payload: {
 
 /**
  * Streams a 90-minute match simulation step by step (every 3s per minute milestone)
- * before rendering the final full-time scoreboard and rewards.
+ * with a live football GIF on every minute update before the full-time scoreboard.
  */
 export async function streamLiveMatchSimulation(options: {
   homeName: string;
   awayName: string;
   sim: MatchSimulationResult;
   editMessage: MessageEditor;
+  store?: EphemeralStore;
   extraFinalFields?: Array<{ name: string; value: string; inline?: boolean }>;
   tickMs?: number;
 }): Promise<void> {
-  const { homeName, awayName, sim, editMessage, extraFinalFields = [], tickMs = LIVE_MATCH_TICK_MS } = options;
+  const { homeName, awayName, sim, editMessage, store, extraFinalFields = [], tickMs = LIVE_MATCH_TICK_MS } = options;
   const steps = buildMatchTimelineSteps(sim);
-  const history: string[] = [];
 
+  // Pre-fetch real scorer GIFs in parallel so 3-second beats never stall mid-match.
+  let motmGif: string = VERIFIED_FOOTBALL_GIFS.finesse;
+  if (store) {
+    await Promise.allSettled([
+      ...steps.map(async (step) => {
+        if (step.isGoal && step.playerName) {
+          step.gifUrl = await fetchPlayerHighlightGif(store, step.playerName);
+        }
+      }),
+      fetchPlayerHighlightGif(store, sim.motm.playerName).then((url) => {
+        motmGif = url;
+      }),
+    ]);
+  }
+
+  const history: string[] = [];
   await editMessage({
     content: null,
     embeds: [buildLiveTickEmbed(homeName, awayName, null, history, sim)],
@@ -160,7 +231,7 @@ export async function streamLiveMatchSimulation(options: {
   }
 
   await delay(tickMs);
-  const finalEmbed = buildDuelResultEmbed(homeName, awayName, sim);
+  const finalEmbed = buildDuelResultEmbed(homeName, awayName, sim).setImage(motmGif);
   if (extraFinalFields.length > 0) {
     finalEmbed.addFields(...extraFinalFields);
   }

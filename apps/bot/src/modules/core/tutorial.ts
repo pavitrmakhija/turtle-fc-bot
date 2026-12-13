@@ -50,7 +50,7 @@ const TUTORIAL_PAGES: TutorialPage[] = [
     description:
       "Duel Mode offers **1v1, 2v2, 3v3, 4v4, and 5v5** team battles in two ways:\n\n" +
       "• **`/duel draft`** — Minute-by-minute **Simulation** after live 10s green-tick drafting (`-j` or **Join**).\n" +
-      "• **`/duel real-duel`** — **Manual Rock-Paper-Scissors Key Moments**! Attack (`Dribble`, `Pass Run`, `Skill Move`, `Pace Abuse`, plus Midfield & Defender moves) vs Defense counters, plus **Visual Penalty & Free Kick Corner Grids** sent secretly to your DMs / private panel!",
+      "• **`/duel real-duel`** — **Manual Rock-Paper-Scissors Key Moments**! Attack (`Dribble`, `Pass Run`, `Skill Move`, `Pace Abuse`, plus Midfield & Defender moves) vs Defense counters, plus **Visual Penalty & Free Kick Corner Grids** picked secretly right in chat (`Only you can see this`)!",
     fields: [
       {
         name: "🪙 Win Rewards by Mode",

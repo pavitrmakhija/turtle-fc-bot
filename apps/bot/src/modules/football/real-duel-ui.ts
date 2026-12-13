@@ -76,27 +76,35 @@ export function buildRealDuelBroadcastView(turn: RealDuelTurnState) {
     .setDescription(
       `**Moment ${turn.turnNumber}/${turn.totalTurns}:** ${kindTitle}\n` +
         `${matchup}\n` +
-        `⏳ Picks close <t:${turn.deadlineUnix}:R> *(sent to DMs — or click **Pick Secret Move** below!)*`,
+        `⏳ Picks close <t:${turn.deadlineUnix}:R> • Click your team's button below — **only you can see your popup!**`,
     )
     .addFields(
       { name: `🔵 ${turn.homeName}`, value: homeLock, inline: true },
       { name: `🔴 ${turn.awayName}`, value: awayLock, inline: true },
       { name: "🎙️ Key Moments", value: feed, inline: false },
     )
-    .setFooter({ text: "Choices stay completely hidden from your opponent & audience until both lock in!" });
+    .setFooter({ text: "100% in-chat & secret — opponent and audience cannot see your ephemeral pick!" });
+
+  const homeDone = turn.attackSide === "HOME" ? isAttackLocked(turn) : isDefenseLocked(turn);
+  const awayDone = turn.attackSide === "AWAY" ? isAttackLocked(turn) : isDefenseLocked(turn);
+  const homeRole = turn.attackSide === "HOME" ? "Attack" : isSetPiece(turn.kind) ? "GK Dive" : "Defense";
+  const awayRole = turn.attackSide === "AWAY" ? "Attack" : isSetPiece(turn.kind) ? "GK Dive" : "Defense";
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
-      .setCustomId(`football:realduel:panel:${turn.id}:${turn.turnNumber}`)
-      .setLabel("Pick Secret Move")
-      .setEmoji("🤫")
-      .setStyle(ButtonStyle.Primary),
+      .setCustomId(`football:realduel:panel:${turn.id}:${turn.turnNumber}:HOME`)
+      .setLabel(homeDone ? `🔵 Home Locked ✓` : `🔵 Home (${homeRole})`)
+      .setStyle(homeDone ? ButtonStyle.Success : ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId(`football:realduel:panel:${turn.id}:${turn.turnNumber}:AWAY`)
+      .setLabel(awayDone ? `🔴 Away Locked ✓` : `🔴 Away (${awayRole})`)
+      .setStyle(awayDone ? ButtonStyle.Success : ButtonStyle.Danger),
   );
 
   return { embeds: [embed], components: [row] };
 }
 
-/** Builds the secret DM / Ephemeral tactical controls for ONE user (green on chosen button/corner!). */
+/** Builds the private in-chat ephemeral tactical controls for ONE user (green on chosen button/corner!). */
 export function buildSecretControlView(turn: RealDuelTurnState, side: "HOME" | "AWAY") {
   const isAttacker = side === turn.attackSide;
 

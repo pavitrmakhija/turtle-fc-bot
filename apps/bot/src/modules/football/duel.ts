@@ -292,6 +292,7 @@ export async function handleDuelButton(
       homeName: homeSquad.user.username,
       awayName: awaySquad.user.username,
       sim,
+      store: ctx.store,
       editMessage: async (payload) => {
         await interaction.editReply(payload);
       },

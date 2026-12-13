@@ -137,18 +137,22 @@ test("buildMatchTimelineSteps + streamLiveMatchSimulation advance chronologicall
   assert.equal(steps.at(-1)!.homeScore, 2);
   assert.equal(steps.at(-1)!.awayScore, 1);
 
-  const frames: string[] = [];
+  const frames: Array<{ title: string; gif: string }> = [];
   await streamLiveMatchSimulation({
     homeName: "Blue FC",
     awayName: "Red FC",
     sim,
     tickMs: 1,
     editMessage: async (payload) => {
-      frames.push(payload.embeds[0]?.data.title ?? "");
+      frames.push({
+        title: payload.embeds[0]?.data.title ?? "",
+        gif: payload.embeds[0]?.data.image?.url ?? "",
+      });
     },
   });
-  assert.ok(frames[0]!.includes("KICKOFF"));
-  assert.ok(frames.at(-1)!.includes("2 — 1"));
+  assert.ok(frames[0]!.title.includes("KICKOFF"));
+  assert.ok(frames.at(-1)!.title.includes("2 — 1"));
+  assert.ok(frames.every((f) => f.gif.endsWith(".gif")));
 });
 
 test("pickAsymmetricDraftCandidates produces wide unfair OVR spreads without balancing teams", () => {
@@ -261,6 +265,10 @@ test("Real-Duel penalty/freekick visual goal grid turns green privately and hide
   const broadcastJson = JSON.stringify(broadcast.embeds[0]!.toJSON());
   assert.ok(!broadcastJson.includes("Upper Right"));
   assert.ok(!broadcastJson.includes("Chip Keeper"));
+  const broadcastBtns = broadcast.components[0]!.components.map((c) => c.toJSON());
+  assert.equal(broadcastBtns.length, 2);
+  assert.equal(broadcastBtns[0]!.style, ButtonStyle.Success); // Home Attack locked green
+  assert.equal(broadcastBtns[1]!.style, ButtonStyle.Danger);  // Away GK Dive unlocked
 
   const chipCaught = resolveSetPieceMoment({
     kind: "PENALTY",

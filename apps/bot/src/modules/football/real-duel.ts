@@ -87,20 +87,6 @@ async function editBroadcast(
   await msg.edit(payload).catch(() => undefined);
 }
 
-async function promptPlayersInDm(ctx: BotContext, session: RealDuelSession, turn: RealDuelTurnState) {
-  const recipients: Array<{ userId: string; side: "HOME" | "AWAY" }> = [
-    ...session.homeTeam.map((m) => ({ userId: m.userId, side: "HOME" as const })),
-    ...session.awayTeam.map((m) => ({ userId: m.userId, side: "AWAY" as const })),
-  ];
-  await Promise.allSettled(
-    recipients.map(async ({ userId, side }) => {
-      const user = await ctx.client.users.fetch(userId);
-      const view = buildSecretControlView(turn, side);
-      await user.send(view);
-    }),
-  );
-}
-
 function pickRandomAiMove(turn: RealDuelTurnState, aiIsAttacking: boolean) {
   const corners: GoalCorner[] = ["upper_left", "upper_right", "middle", "lower_left", "lower_right"];
   if (isSetPiece(turn.kind)) {
@@ -342,7 +328,6 @@ async function launchTurn(
 
   session.currentTurn = turn;
   await editBroadcast(ctx, session, { content: null, ...buildRealDuelBroadcastView(turn) });
-  await promptPlayersInDm(ctx, session, turn);
 
   session.turnTimer = setTimeout(() => {
     void resolveCurrentTurn(ctx, session);
@@ -394,7 +379,7 @@ export async function startRealDuelMatch(options: {
   await scheduleNextTurn(options.ctx, session);
 }
 
-/** Handles `Pick Secret Move` channel button + DM/Ephemeral secret selections. */
+/** Handles in-chat secret team buttons & private ephemeral selections. */
 export async function handleRealDuelButton(
   interaction: ButtonInteraction,
   ctx: BotContext,
@@ -416,6 +401,14 @@ export async function handleRealDuelButton(
   }
 
   if (action === "panel") {
+    if (value && value !== side) {
+      const targetLabel = side === "HOME" ? "🔵 Home" : "🔴 Away";
+      await interaction.reply({
+        content: `❌ You're on **${targetLabel}**! Click your own team's button.`,
+        ephemeral: true,
+      });
+      return true;
+    }
     const view = buildSecretControlView(turn, side);
     await interaction.reply({ ...view, ephemeral: true });
     return true;
