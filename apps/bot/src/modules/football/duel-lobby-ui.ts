@@ -141,18 +141,18 @@ function renderTeamChoiceBlock(
     .map((c, idx) => {
       const count = counts[idx] ?? 0;
       const isVoted = count > 0;
-      const marker = isVoted ? "🟢" : "▫️";
-      const title = isVoted ? `**${idx + 1}. ${c.name}**` : `**${idx + 1}.** ${c.name}`;
-      const ticks = teamCount > 0 ? formatVoteSlots(count, teamCount) : idx === 0 ? "🤖 *AI Pick*" : "⬜";
-      return `${marker} ${title} • \`${c.meta}\`\n   ↳ ${ticks}`;
+      const prefix = isVoted ? "🟢 " : "";
+      const row = isVoted ? `**${idx + 1}. ${c.name} - ${c.meta}**` : `${idx + 1}. ${c.name} - ${c.meta}`;
+      const ticks = teamCount > 0 ? formatVoteSlots(count, teamCount) : idx === 0 ? "🤖" : "⬜";
+      return `${prefix}${row}  ${ticks}`;
     })
     .join("\n");
 }
 
 /**
- * Builds the upgraded Stadium Draft voting UI:
- * - Automatic team-sized slots (`✅` tick per vote, `⬜` empty)
- * - Highlights voted choices green in both the embed (`🟢`) and buttons (`ButtonStyle.Success`)
+ * Builds a clean, compact Stadium Draft voting embed:
+ * - Position/Role shown at the top (`ST / FWD`)
+ * - Single-line `#. Player - OVR  [checkboxes]` with green highlight on voted picks
  */
 export function buildDraftRoundView(
   session: DuelLobbySession,
@@ -162,41 +162,27 @@ export function buildDraftRoundView(
   const homeCounts = countByChoice(round.homeVotes.values());
   const awayCounts = countByChoice(round.awayVotes.values());
 
-  const homeReady = formatVoteSlots(round.homeVotes.size, session.homeTeam.length);
-  const awayReady = formatVoteSlots(round.awayVotes.size, session.awayTeam.length);
-
-  const recentHome = session.homePicks.slice(-4).map((p) => p.player.shortName).join(" · ");
-  const recentAway = session.awayPicks.slice(-4).map((p) => p.player.shortName).join(" · ");
-  const progressText =
-    session.homePicks.length > 0
-      ? `Drafted (${session.homePicks.length}/11) — 🔵 ${recentHome || "—"}  |  🔴 ${recentAway || "—"}`
-      : "Drafting 4-3-3 Starting XI + Manager";
-
   const embed = new EmbedBuilder()
     .setTitle(
       lockedNote
-        ? `✅ Pick Locked (${round.roundIndex + 1}/12)  •  ${round.label}`
-        : `📋 Live Draft (${round.roundIndex + 1}/12)  •  ${round.label}`,
+        ? `✅ ${round.label} (${round.roundIndex + 1}/12)`
+        : `📋 ${round.label} (${round.roundIndex + 1}/12)`,
     )
     .setColor(lockedNote ? 0x22c55e : 0xf97316)
-    .setDescription(
-      lockedNote
-        ? `**${lockedNote}**\n*Loading next pick...*`
-        : `⏳ Vote ends <t:${round.deadlineUnix}:R> • Click **1️⃣**, **2️⃣**, or **3️⃣** to cast a ✅ vote!`,
-    )
+    .setDescription(lockedNote ? `**${lockedNote}**` : `⏳ ${DRAFT_VOTE_SECONDS}s • Pick **1️⃣ 2️⃣ 3️⃣**`)
     .addFields(
       {
-        name: `🔵 Team Home  •  Votes: ${homeReady}`,
+        name: "🔵 Home",
         value: renderTeamChoiceBlock(round.homeChoices, round.homeVotes, session.homeTeam.length),
         inline: false,
       },
       {
-        name: `🔴 Team Away  •  Votes: ${awayReady}`,
+        name: "🔴 Away",
         value: renderTeamChoiceBlock(round.awayChoices, round.awayVotes, session.awayTeam.length),
         inline: false,
       },
     )
-    .setFooter({ text: progressText });
+    .setFooter({ text: `Drafted ${session.homePicks.length}/11` });
 
   const emojis = ["1️⃣", "2️⃣", "3️⃣"] as const;
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(

@@ -84,14 +84,14 @@ test("buildDraftRoundView turns voted player row and button green with team-size
     label: "ST (FWD)",
     deadlineUnix: 1700000000,
     homeChoices: [
-      { id: 1, name: "Mbappe", meta: "91 ST • Real Madrid", raw: mkPlayer(1, "Mbappe") },
-      { id: 2, name: "Haaland", meta: "91 ST • Man City", raw: mkPlayer(2, "Haaland") },
-      { id: 3, name: "Kane", meta: "90 ST • Bayern", raw: mkPlayer(3, "Kane") },
+      { id: 1, name: "Mbappe", meta: "91", raw: mkPlayer(1, "Mbappe") },
+      { id: 2, name: "Haaland", meta: "91", raw: mkPlayer(2, "Haaland") },
+      { id: 3, name: "Kane", meta: "90", raw: mkPlayer(3, "Kane") },
     ],
     awayChoices: [
-      { id: 4, name: "Lewandowski", meta: "89 ST • Barcelona", raw: mkPlayer(4, "Lewandowski") },
-      { id: 5, name: "Osimhen", meta: "87 ST • Napoli", raw: mkPlayer(5, "Osimhen") },
-      { id: 6, name: "Isak", meta: "86 ST • Newcastle", raw: mkPlayer(6, "Isak") },
+      { id: 4, name: "Lewandowski", meta: "89", raw: mkPlayer(4, "Lewandowski") },
+      { id: 5, name: "Osimhen", meta: "87", raw: mkPlayer(5, "Osimhen") },
+      { id: 6, name: "Isak", meta: "86", raw: mkPlayer(6, "Isak") },
     ],
     homeVotes: new Map([["u1", 1]]),
     awayVotes: new Map(),
@@ -99,8 +99,8 @@ test("buildDraftRoundView turns voted player row and button green with team-size
 
   const view = buildDraftRoundView(session, round);
   const homeField = view.embeds[0]!.data.fields![0]!;
-  assert.ok(homeField.value.includes("🟢 **2. Haaland**"));
-  assert.ok(homeField.value.includes("✅ ⬜ ⬜"));
+  assert.ok(homeField.value.includes("🟢 **2. Haaland - 91**  ✅ ⬜ ⬜"));
+  assert.ok(!homeField.value.includes("Real Madrid"));
   assert.ok(!homeField.value.includes("vote(s)"));
 
   const buttons = view.components[0]!.components.map((b) => b.toJSON());
@@ -109,8 +109,8 @@ test("buildDraftRoundView turns voted player row and button green with team-size
   assert.equal(buttons[2]!.style, ButtonStyle.Secondary);
 });
 
-test("buildMatchTimelineSteps + streamLiveMatchSimulation advance chronologically with 3s default tick", async () => {
-  assert.equal(LIVE_MATCH_TICK_MS, 3000);
+test("buildMatchTimelineSteps + streamLiveMatchSimulation advance chronologically with 6s default tick", async () => {
+  assert.equal(LIVE_MATCH_TICK_MS, 6000);
   const sim: MatchSimulationResult = {
     homeScore: 2,
     awayScore: 1,

@@ -157,12 +157,14 @@ function fillDefaultMissingChoices(turn: RealDuelTurnState) {
   if (!turn.defChoice) turn.defChoice = zoneMoves.defense[0]!.id;
 }
 
-function gifForKind(kind: "goal" | "save" | "woodwork" | "skill" | "finesse"): string {
+function gifForKind(kind: "goal" | "save" | "woodwork" | "skill" | "finesse" | "counter" | "foul"): string {
   if (kind === "save") return VERIFIED_FOOTBALL_GIFS.save;
   if (kind === "woodwork") return VERIFIED_FOOTBALL_GIFS.woodwork;
   if (kind === "finesse") return VERIFIED_FOOTBALL_GIFS.finesse;
-  if (kind === "skill") return VERIFIED_FOOTBALL_GIFS.chip;
-  return VERIFIED_FOOTBALL_GIFS.goalDefault;
+  if (kind === "counter") return VERIFIED_FOOTBALL_GIFS.tackle;
+  if (kind === "foul") return VERIFIED_FOOTBALL_GIFS.redCard;
+  if (kind === "skill") return VERIFIED_FOOTBALL_GIFS.trivela;
+  return VERIFIED_FOOTBALL_GIFS.driven;
 }
 
 async function finishRealDuel(ctx: BotContext, session: RealDuelSession) {
@@ -263,7 +265,13 @@ async function resolveCurrentTurn(ctx: BotContext, session: RealDuelSession) {
     headline = res.headline;
     commentary = res.commentary;
     triggeredSetPiece = res.triggeredSetPiece;
-    gifUrl = gifForKind(res.gifKind);
+    gifUrl = gifForKind(
+      res.triggeredSetPiece
+        ? "foul"
+        : res.headline === "COUNTERED!"
+          ? "counter"
+          : res.gifKind,
+    );
     if (turn.attackSide === "HOME") session.homeMomentum = res.momentumGain;
     else session.awayMomentum = res.momentumGain;
   }
@@ -280,10 +288,10 @@ async function resolveCurrentTurn(ctx: BotContext, session: RealDuelSession) {
     .setColor(scored ? 0x22c55e : triggeredSetPiece ? 0xeab308 : 0x38bdf8)
     .setDescription(line)
     .setImage(gifUrl)
-    .setFooter({ text: "Next moment starting in 3 seconds..." });
+    .setFooter({ text: "Next moment starting in 6 seconds..." });
 
   await editBroadcast(ctx, session, { content: null, embeds: [revealEmbed], components: [] });
-  await delay(3000);
+  await delay(6000);
   if (session.finished) return;
 
   session.currentTurn = null;

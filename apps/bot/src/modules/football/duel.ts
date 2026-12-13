@@ -87,7 +87,7 @@ export const duelCommand: SlashCommand = {
               .setName("style")
               .setDescription("Gameplay sub-mode (defaults to Simulation)")
               .addChoices(
-                { name: "Simulation (3s Live Match)", value: "simulation" },
+                { name: "Simulation (6s Live Match)", value: "simulation" },
                 { name: "Real-Duel (Manual Secret RPS + Penalties)", value: "real_duel" },
               )
               .setRequired(false),

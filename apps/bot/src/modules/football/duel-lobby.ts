@@ -216,19 +216,19 @@ async function advanceDraftRound(ctx: BotContext, session: DuelLobbySession, rou
 
   if (roundIndex < 11) {
     const slot = slots[roundIndex]!;
-    label = `${slot.label} (${slot.role})`;
+    label = `${slot.label} / ${slot.role}`;
     const allPlayers = await ctx.prisma.player.findMany();
     const usedH = new Set(session.homePicks.map((p) => p.player.id));
     const usedA = new Set(session.awayPicks.map((p) => p.player.id));
     const h3 = pickAsymmetricDraftCandidates(allPlayers, slot.label, usedH);
     const a3 = pickAsymmetricDraftCandidates(allPlayers, slot.label, usedA);
-    homeChoices = h3.map((p) => ({ id: p.id, name: p.shortName, meta: `${p.overall} ${p.exactPos} • ${p.club}`, raw: p }));
-    awayChoices = a3.map((p) => ({ id: p.id, name: p.shortName, meta: `${p.overall} ${p.exactPos} • ${p.club}`, raw: p }));
+    homeChoices = h3.map((p) => ({ id: p.id, name: p.shortName, meta: String(p.overall), raw: p }));
+    awayChoices = a3.map((p) => ({ id: p.id, name: p.shortName, meta: String(p.overall), raw: p }));
   } else {
-    label = "Team Manager";
+    label = "Manager";
     const [h3, a3] = await Promise.all([pickThreeManagers(ctx), pickThreeManagers(ctx)]);
-    homeChoices = h3.map((m) => ({ id: m.id, name: m.name, meta: `${m.overall} • ${m.tacticName}`, raw: m }));
-    awayChoices = a3.map((m) => ({ id: m.id, name: m.name, meta: `${m.overall} • ${m.tacticName}`, raw: m }));
+    homeChoices = h3.map((m) => ({ id: m.id, name: m.shortName, meta: String(m.overall), raw: m }));
+    awayChoices = a3.map((m) => ({ id: m.id, name: m.shortName, meta: String(m.overall), raw: m }));
   }
 
   const round: ActiveDraftRound = {

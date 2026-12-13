@@ -5,7 +5,7 @@ import type { EphemeralStore } from "../../core/types.js";
 import { buildDuelResultEmbed, type MatchSimulationResult } from "./embeds.js";
 
 /** Delay between each minute update during a live match simulation. */
-export const LIVE_MATCH_TICK_MS = 3000;
+export const LIVE_MATCH_TICK_MS = 6000;
 
 export interface MatchTimelineStep {
   minute: number;
@@ -23,15 +23,15 @@ const GOAL_GIFS = [
   VERIFIED_FOOTBALL_GIFS.finesse,
   VERIFIED_FOOTBALL_GIFS.power,
   VERIFIED_FOOTBALL_GIFS.driven,
-  VERIFIED_FOOTBALL_GIFS.chip,
-  VERIFIED_FOOTBALL_GIFS.trivela,
+  VERIFIED_FOOTBALL_GIFS.bellingham,
+  VERIFIED_FOOTBALL_GIFS.goalDefault,
 ] as const;
 
 const TENSE_MOMENTS = [
-  "🔥 End-to-end tempo — both midfields fighting for every inch!",
-  "⚡ Quick counter-attack sparks cheers across the stadium!",
-  "🛡️ Crunch tackle on the edge of the box stops a dangerous run!",
-  "🎯 Sharp through-ball forces the defence to scramble back!",
+  { text: "🔥 End-to-end tempo — both midfields fighting for every inch!", gif: VERIFIED_FOOTBALL_GIFS.kickoff },
+  { text: "⚡ Quick counter-attack sparks cheers across the stadium!", gif: VERIFIED_FOOTBALL_GIFS.trivela },
+  { text: "🛡️ Crunch tackle on the edge of the box stops a dangerous run!", gif: VERIFIED_FOOTBALL_GIFS.tackle },
+  { text: "🎯 Sharp through-ball forces the defence to scramble back!", gif: VERIFIED_FOOTBALL_GIFS.chip },
 ];
 
 /** Builds chronological 90-minute live commentary beats + matched GIFs from match-engine output. */
@@ -73,7 +73,7 @@ export function buildMatchTimelineSteps(sim: MatchSimulationResult): MatchTimeli
         45,
         "HALF TIME",
         "⏸️ **45' — HALF TIME!** Managers deliver urgent touchline instructions.",
-        VERIFIED_FOOTBALL_GIFS.kickoff,
+        VERIFIED_FOOTBALL_GIFS.halftime,
         false,
         true,
       );
@@ -98,11 +98,13 @@ export function buildMatchTimelineSteps(sim: MatchSimulationResult): MatchTimeli
     const gifUrl =
       ev.type === "GOAL"
         ? GOAL_GIFS[goalCount++ % GOAL_GIFS.length]!
-        : ev.type === "SAVE"
-          ? VERIFIED_FOOTBALL_GIFS.save
-          : ev.type === "WOODWORK"
-            ? VERIFIED_FOOTBALL_GIFS.woodwork
-            : VERIFIED_FOOTBALL_GIFS.trivela;
+        : ev.type === "CARD"
+          ? VERIFIED_FOOTBALL_GIFS.redCard
+          : ev.type === "SAVE"
+            ? VERIFIED_FOOTBALL_GIFS.save
+            : ev.type === "WOODWORK"
+              ? VERIFIED_FOOTBALL_GIFS.woodwork
+              : VERIFIED_FOOTBALL_GIFS.tackle;
 
     pushBeat(ev.minute, headline, ev.description, gifUrl, ev.type === "GOAL", false, ev.playerName);
   }
@@ -119,13 +121,13 @@ export function buildMatchTimelineSteps(sim: MatchSimulationResult): MatchTimeli
           45,
           "HALF TIME",
           "⏸️ **45' — HALF TIME!** Deadlock holds at the break.",
-          VERIFIED_FOOTBALL_GIFS.kickoff,
+          VERIFIED_FOOTBALL_GIFS.halftime,
           false,
           true,
         );
       } else {
-        const text = TENSE_MOMENTS[idx % TENSE_MOMENTS.length]!;
-        pushBeat(m, "TENSE SPELL", `⏱️ **${m}'** — ${text}`, GOAL_GIFS[idx % GOAL_GIFS.length]!);
+        const moment = TENSE_MOMENTS[idx % TENSE_MOMENTS.length]!;
+        pushBeat(m, "TENSE SPELL", `⏱️ **${m}'** — ${moment.text}`, moment.gif);
       }
     }
     steps.sort((a, b) => a.minute - b.minute);
@@ -173,7 +175,7 @@ function buildLiveTickEmbed(
     )
     .addFields({ name: "🎙️ Live Commentary", value: feedLines, inline: false })
     .setImage(step ? step.gifUrl : VERIFIED_FOOTBALL_GIFS.kickoff)
-    .setFooter({ text: "Next minute update in 3 seconds..." });
+    .setFooter({ text: "Next minute update in 6 seconds..." });
 }
 
 export type MessageEditor = (payload: {
@@ -204,10 +206,10 @@ export async function streamLiveMatchSimulation(options: {
     await Promise.allSettled([
       ...steps.map(async (step) => {
         if (step.isGoal && step.playerName) {
-          step.gifUrl = await fetchPlayerHighlightGif(store, step.playerName);
+          step.gifUrl = await fetchPlayerHighlightGif(store, step.playerName, step.gifUrl);
         }
       }),
-      fetchPlayerHighlightGif(store, sim.motm.playerName).then((url) => {
+      fetchPlayerHighlightGif(store, sim.motm.playerName, motmGif).then((url) => {
         motmGif = url;
       }),
     ]);
