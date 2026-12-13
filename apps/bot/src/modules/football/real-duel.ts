@@ -53,6 +53,7 @@ interface RealDuelSession {
   turnSeq: number;
   history: string[];
   currentTurn: RealDuelTurnState | null;
+  playerHooks: Map<string, ButtonInteraction>;
   turnTimer?: NodeJS.Timeout;
   resolving: boolean;
   finished: boolean;
@@ -85,6 +86,41 @@ async function editBroadcast(
   const msg = await (channel as TextBasedChannel).messages.fetch(session.messageId).catch(() => null);
   if (!msg) return;
   await msg.edit(payload).catch(() => undefined);
+}
+
+async function spawnBroadcast(
+  ctx: BotContext,
+  session: RealDuelSession,
+  payload: { content?: string | null; embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[] },
+) {
+  const channel = await ctx.client.channels.fetch(session.channelId).catch(() => null);
+  if (channel && channel.isTextBased() && channel.isSendable()) {
+    const sent = await channel.send({
+      ...(payload.content ? { content: payload.content } : {}),
+      embeds: payload.embeds,
+      components: payload.components,
+    }).catch(() => null);
+    if (sent) {
+      session.messageId = sent.id;
+      return;
+    }
+  }
+  await editBroadcast(ctx, session, payload);
+}
+
+async function autoSpawnSecretPanels(session: RealDuelSession, turn: RealDuelTurnState) {
+  const targets: Array<{ userId: string; side: "HOME" | "AWAY" }> = [
+    ...session.homeTeam.map((m) => ({ userId: m.userId, side: "HOME" as const })),
+    ...session.awayTeam.map((m) => ({ userId: m.userId, side: "AWAY" as const })),
+  ];
+  await Promise.allSettled(
+    targets.map(async ({ userId, side }) => {
+      const hook = session.playerHooks.get(userId);
+      if (!hook) return;
+      const view = buildSecretControlView(turn, side);
+      await hook.followUp({ ...view, ephemeral: true });
+    }),
+  );
 }
 
 function pickRandomAiMove(turn: RealDuelTurnState, aiIsAttacking: boolean) {
@@ -180,7 +216,7 @@ async function finishRealDuel(ctx: BotContext, session: RealDuelSession) {
       inline: false,
     });
 
-  await editBroadcast(ctx, session, { content: null, embeds: [embed], components: [] });
+  await spawnBroadcast(ctx, session, { content: null, embeds: [embed], components: [] });
 }
 
 async function resolveCurrentTurn(ctx: BotContext, session: RealDuelSession) {
@@ -327,7 +363,8 @@ async function launchTurn(
   if (defHumans.length === 0) pickRandomAiMove(turn, false);
 
   session.currentTurn = turn;
-  await editBroadcast(ctx, session, { content: null, ...buildRealDuelBroadcastView(turn) });
+  await spawnBroadcast(ctx, session, { content: null, ...buildRealDuelBroadcastView(turn) });
+  await autoSpawnSecretPanels(session, turn);
 
   session.turnTimer = setTimeout(() => {
     void resolveCurrentTurn(ctx, session);
@@ -361,6 +398,7 @@ export async function startRealDuelMatch(options: {
   awayTeam: LobbyParticipant[];
   homePicks: Array<{ role: "GK" | "DEF" | "MID" | "FWD"; player: Player }>;
   awayPicks: Array<{ role: "GK" | "DEF" | "MID" | "FWD"; player: Player }>;
+  userHooks?: Map<string, ButtonInteraction>;
 }) {
   const session: RealDuelSession = {
     ...options,
@@ -372,6 +410,7 @@ export async function startRealDuelMatch(options: {
     turnSeq: 0,
     history: [],
     currentTurn: null,
+    playerHooks: new Map(options.userHooks ?? []),
     resolving: false,
     finished: false,
   };
@@ -399,6 +438,7 @@ export async function handleRealDuelButton(
     await interaction.reply({ content: "❌ Only players in this match can pick moves.", ephemeral: true });
     return true;
   }
+  session.playerHooks.set(interaction.user.id, interaction);
 
   if (action === "panel") {
     if (value && value !== side) {

@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type ButtonInteraction } from "discord.js";
 import type { Manager, Player } from "@turtle/database";
 
 export type DuelTeamSize = 1 | 2 | 3 | 4 | 5;
@@ -54,6 +54,7 @@ export interface DuelLobbySession {
   homeManager: Manager | null;
   awayManager: Manager | null;
   currentRound: ActiveDraftRound | null;
+  userHooks?: Map<string, ButtonInteraction>;
 }
 
 /**
@@ -212,4 +213,16 @@ export function buildDraftRoundView(
   );
 
   return { embeds: [embed], components: [row] };
+}
+
+/** Builds a compact locked summary embed kept in chat after a Draft round finishes. */
+export function buildLockedRoundSummaryEmbed(
+  roundIndex: number,
+  label: string,
+  homePickName: string,
+  awayPickName: string,
+): EmbedBuilder {
+  return new EmbedBuilder()
+    .setColor(0x22c55e)
+    .setDescription(`🔒 **Draft ${roundIndex + 1}/12 (${label}) Locked:** 🔵 **${homePickName}**  vs  🔴 **${awayPickName}**`);
 }

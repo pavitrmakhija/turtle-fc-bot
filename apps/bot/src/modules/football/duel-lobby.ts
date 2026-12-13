@@ -1,14 +1,14 @@
 import crypto from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import axios from "axios";
-import type {
+import {
   ActionRowBuilder,
   ButtonBuilder,
-  ButtonInteraction,
-  ChatInputCommandInteraction,
   EmbedBuilder,
-  Message,
-  TextBasedChannel,
+  type ButtonInteraction,
+  type ChatInputCommandInteraction,
+  type Message,
+  type TextBasedChannel,
 } from "discord.js";
 import type { Manager, Player } from "@turtle/database";
 import type { BotContext } from "../../core/types.js";
@@ -19,6 +19,7 @@ import type { MatchSimulationResult } from "./embeds.js";
 import {
   buildDraftRoundView,
   buildLobbyView,
+  buildLockedRoundSummaryEmbed,
   DRAFT_VOTE_SECONDS,
   DUEL_COIN_REWARDS,
   type ActiveDraftRound,
@@ -61,6 +62,26 @@ async function updateLobbyMessage(
   const msg = await (channel as TextBasedChannel).messages.fetch(session.messageId).catch(() => null);
   if (!msg) return;
   await msg.edit(payload).catch(() => undefined);
+}
+
+async function spawnFreshLobbyMessage(
+  ctx: BotContext,
+  session: DuelLobbySession,
+  payload: { content?: string | null; embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[] },
+) {
+  const channel = await ctx.client.channels.fetch(session.channelId).catch(() => null);
+  if (channel && channel.isTextBased() && channel.isSendable()) {
+    const sent = await channel.send({
+      ...(payload.content ? { content: payload.content } : {}),
+      embeds: payload.embeds,
+      components: payload.components,
+    }).catch(() => null);
+    if (sent) {
+      session.messageId = sent.id;
+      return;
+    }
+  }
+  await updateLobbyMessage(ctx, session, payload);
 }
 
 function toEngineSquad(name: string, picks: DuelLobbySession["homePicks"]) {
@@ -114,6 +135,7 @@ async function finishDraftAndSimulate(ctx: BotContext, session: DuelLobbySession
       awayTeam: session.awayTeam,
       homePicks: session.homePicks,
       awayPicks: session.awayPicks,
+      ...(session.userHooks ? { userHooks: session.userHooks } : {}),
     });
     return;
   }
@@ -162,6 +184,12 @@ async function finishDraftAndSimulate(ctx: BotContext, session: DuelLobbySession
       : winners.length > 0
         ? `Winners earned \`+${payout} Coins\` each: ${winners.map((w) => `<@${w.userId}>`).join(", ")}`
         : `Match finished!`;
+
+  await spawnFreshLobbyMessage(ctx, session, {
+    content: null,
+    embeds: [new EmbedBuilder().setColor(0x38bdf8).setDescription("🏟️ **Draft Complete!** Starting match simulation...")],
+    components: [],
+  });
 
   await streamLiveMatchSimulation({
     homeName,
@@ -215,7 +243,14 @@ async function advanceDraftRound(ctx: BotContext, session: DuelLobbySession, rou
   session.currentRound = round;
 
   const view = buildDraftRoundView(session, round);
-  await updateLobbyMessage(ctx, session, { content: null, ...view });
+  if (roundIndex === 0) {
+    await updateLobbyMessage(ctx, session, {
+      content: null,
+      embeds: [new EmbedBuilder().setColor(0x22c55e).setDescription("🏁 **Duel Lobby Closed — Live Draft Started!**")],
+      components: [],
+    });
+  }
+  await spawnFreshLobbyMessage(ctx, session, { content: null, ...view });
 
   round.timer = setTimeout(() => {
     void finalizeRound(ctx, session, roundIndex);
@@ -242,9 +277,12 @@ async function finalizeRound(ctx: BotContext, session: DuelLobbySession, roundIn
     session.awayManager = aPick.raw as Manager;
   }
 
-  const lockedNote = `🔵 ${hPick.name}   vs   🔴 ${aPick.name}`;
-  await updateLobbyMessage(ctx, session, { content: null, ...buildDraftRoundView(session, round, lockedNote) });
-  await delay(900);
+  await updateLobbyMessage(ctx, session, {
+    content: null,
+    embeds: [buildLockedRoundSummaryEmbed(roundIndex, round.label, hPick.name, aPick.name)],
+    components: [],
+  });
+  await delay(350);
 
   if (session.status !== "DRAFTING") return;
   session.currentRound = null;
@@ -311,6 +349,7 @@ export async function startDuelLobby(
     homeManager: null,
     awayManager: null,
     currentRound: null,
+    userHooks: new Map(),
   };
 
   const view = buildLobbyView(session);
@@ -351,6 +390,7 @@ export async function handleDuelLobbyButton(
     await interaction.reply({ content: "⏱️ This duel lobby has ended.", ephemeral: true });
     return true;
   }
+  session.userHooks?.set(interaction.user.id, interaction);
 
   if (action === "cancel") {
     if (interaction.user.id !== session.hostId) {
