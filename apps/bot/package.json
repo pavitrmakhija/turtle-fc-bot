@@ -1,0 +1,28 @@
+{
+  "name": "@turtle/bot",
+  "version": "1.0.0",
+  "description": "The Turtle — Modular Discord bot (Football DraftDex Mode, Dyno-style Moderation, Owner Admin)",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc",
+    "deploy": "tsx src/deploy-commands.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/**/*.test.ts"
+  },
+  "dependencies": {
+    "@turtle/card-renderer": "file:../../services/card-renderer",
+    "@turtle/database": "file:../../packages/database",
+    "axios": "^1.22.0",
+    "discord.js": "^14.28.1",
+    "dotenv": "^18.0.10",
+    "ioredis": "^6.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,17 @@
+import { ModuleRegistry } from "./core/module-registry.js";
+import { adminModule } from "./modules/admin/index.js";
+import { coreModule } from "./modules/core/index.js";
+import { footballModule } from "./modules/football/index.js";
+import { proclubsModule } from "./modules/proclubs/index.js";
+import { tacticsModule } from "./modules/tactics/index.js";
+
+/** Registers all enabled bot modes/features into a single ModuleRegistry. */
+export function buildModuleRegistry(): ModuleRegistry {
+  const registry = new ModuleRegistry();
+  registry.register(coreModule);
+  registry.register(footballModule);
+  registry.register(tacticsModule);
+  registry.register(proclubsModule);
+  registry.register(adminModule);
+  return registry;
+}

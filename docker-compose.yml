@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: turtle_pg_password
+      POSTGRES_DB: turtle_bot
+    volumes:
+      - turtle_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d turtle_bot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  match-engine:
+    build:
+      context: ./services/match-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      MATCH_ENGINE_PORT: "8080"
+    expose:
+      - "8080"
+
+  bot:
+    build:
+      context: .
+      dockerfile: apps/bot/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      match-engine:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgres:turtle_pg_password@postgres:5432/turtle_bot
+      REDIS_URL: redis://redis:6379
+      MATCH_ENGINE_URL: http://match-engine:8080
+      DEPLOY_COMMANDS_ON_START: "true"
+
+volumes:
+  turtle_pgdata:

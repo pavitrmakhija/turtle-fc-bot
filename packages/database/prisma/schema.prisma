@@ -1,0 +1,349 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Rarity {
+  BRONZE
+  SILVER
+  GOLD
+  HERO
+  SPECIAL
+  ICON
+}
+
+enum Position {
+  GK
+  DEF
+  MID
+  FWD
+}
+
+enum ObtainMethod {
+  SPAWN
+  DAILY
+  WEEKLY
+  TRADE
+  ADMIN
+}
+
+enum TradeStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum ModAction {
+  KICK
+  BAN
+  UNBAN
+  TIMEOUT
+  UNTIMEOUT
+  NICK
+  WARN
+  PURGE
+}
+
+enum ProClubRole {
+  CAPTAIN
+  MEMBER
+}
+
+model User {
+  id              String       @id
+  username        String
+  clubName        String?
+  coins           Int          @default(0)
+  dailyClaimedAt  DateTime?
+  weeklyClaimedAt DateTime?
+  wins            Int          @default(0)
+  losses          Int          @default(0)
+  draws           Int          @default(0)
+  tacticsWins     Int          @default(0)
+  tacticsLosses   Int          @default(0)
+  tacticsDraws    Int          @default(0)
+  tacticsRating   Int          @default(1000)
+  badges          String[]     @default([])
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  players          UserPlayer[]
+  managers         UserManager[]
+  draftSquad       DraftSquad?
+  initiatedTrades  Trade[]      @relation("TradeInitiator")
+  receivedTrades   Trade[]      @relation("TradeTarget")
+  challengerDuels  DuelMatch[]  @relation("DuelChallenger")
+  opponentDuels    DuelMatch[]  @relation("DuelOpponent")
+  proClubMember    ProClubMember?
+  taskProgress     UserTaskProgress[]
+}
+
+model GuildConfig {
+  guildId         String   @id
+  modLogChannelId String?
+  spawnsEnabled   Boolean  @default(true)
+  spawnChannelIds String[] @default([])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model ModerationCase {
+  id          Int       @id @default(autoincrement())
+  guildId     String
+  targetId    String
+  moderatorId String
+  action      ModAction
+  reason      String?
+  durationSec Int?
+  createdAt   DateTime  @default(now())
+
+  @@index([guildId, targetId])
+}
+
+model Warning {
+  id          Int      @id @default(autoincrement())
+  guildId     String
+  userId      String
+  moderatorId String
+  reason      String
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([guildId, userId, active])
+}
+
+model Player {
+  id        Int          @id
+  slug      String       @unique
+  name      String
+  shortName String
+  aliases   String[]     @default([])
+  rarity       Rarity
+  playStyle    String       @default("Quick Step")
+  trait        String       @default("Flair")
+  position     Position
+  exactPos     String
+  altPositions String[]     @default([])
+  club         String
+  nation    String
+  overall   Int
+  pac       Int
+  sho       Int
+  pas       Int
+  dri       Int
+  def       Int
+  phy       Int
+
+  owners UserPlayer[]
+
+  @@index([rarity])
+  @@index([position])
+  @@index([overall])
+}
+
+model UserPlayer {
+  id           String       @id @default(cuid())
+  userId       String
+  playerId     Int
+  obtainedVia  ObtainMethod
+  upgradeLevel Int          @default(0)
+  isFavorite   Boolean      @default(false)
+  obtainedAt   DateTime     @default(now())
+
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  player     Player          @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  squadSlot  DraftSquadSlot?
+  tradeItems TradeItem[]
+
+  @@index([userId, playerId])
+}
+
+model Manager {
+  id                 Int           @id
+  slug               String        @unique
+  name               String
+  shortName          String
+  club               String
+  nation             String
+  rarity             Rarity
+  preferredFormation String        @default("4-3-3")
+  mentality          String        @default("Balanced")
+  tacticName         String        @default("Balanced Ball")
+  chemistryBoost     Int           @default(5)
+  overall            Int
+
+  owners UserManager[]
+}
+
+model UserManager {
+  id         String       @id @default(cuid())
+  userId     String
+  managerId  Int
+  obtainedAt DateTime     @default(now())
+
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  manager    Manager      @relation(fields: [managerId], references: [id], onDelete: Cascade)
+  draftSquads DraftSquad[]
+
+  @@unique([userId, managerId])
+}
+
+model DraftSquad {
+  id            String           @id @default(cuid())
+  userId        String           @unique
+  formation     String           @default("4-3-3")
+  mentality     String           @default("Balanced")
+  userManagerId String?
+  updatedAt     DateTime         @updatedAt
+
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  manager     UserManager?     @relation(fields: [userManagerId], references: [id], onDelete: SetNull)
+  slots       DraftSquadSlot[]
+}
+
+model DraftSquadSlot {
+  id           String     @id @default(cuid())
+  squadId      String
+  slotIndex    Int
+  slotRole     Position
+  userPlayerId String     @unique
+
+  squad      DraftSquad @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  userPlayer UserPlayer @relation(fields: [userPlayerId], references: [id], onDelete: Cascade)
+
+  @@unique([squadId, slotIndex])
+}
+
+model Trade {
+  id                 String      @id @default(cuid())
+  guildId            String
+  channelId          String
+  messageId          String?
+  initiatorId        String
+  targetId           String
+  status             TradeStatus @default(PENDING)
+  initiatorConfirmed Boolean     @default(false)
+  targetConfirmed    Boolean     @default(false)
+  expiresAt          DateTime
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  initiator User        @relation("TradeInitiator", fields: [initiatorId], references: [id])
+  target    User        @relation("TradeTarget", fields: [targetId], references: [id])
+  items     TradeItem[]
+
+  @@index([status, expiresAt])
+}
+
+model TradeItem {
+  id           String     @id @default(cuid())
+  tradeId      String
+  ownerId      String
+  userPlayerId String
+
+  trade      Trade      @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  userPlayer UserPlayer @relation(fields: [userPlayerId], references: [id], onDelete: Cascade)
+
+  @@unique([tradeId, userPlayerId])
+}
+
+model DuelMatch {
+  id              String   @id @default(cuid())
+  guildId         String
+  challengerId    String
+  opponentId      String
+  winnerId        String?
+  challengerScore Int
+  opponentScore   Int
+  summaryJson     Json
+  createdAt       DateTime @default(now())
+
+  challenger User @relation("DuelChallenger", fields: [challengerId], references: [id])
+  opponent   User @relation("DuelOpponent", fields: [opponentId], references: [id])
+
+  @@index([guildId, createdAt])
+}
+
+model ProClub {
+  id           String   @id @default(cuid())
+  guildId      String
+  name         String
+  tag          String
+  crest        String   @default("⚽")
+  ownerId      String
+  division     Int      @default(10)
+  points       Int      @default(0)
+  played       Int      @default(0)
+  wins         Int      @default(0)
+  draws        Int      @default(0)
+  losses       Int      @default(0)
+  goalsFor     Int      @default(0)
+  goalsAgainst Int      @default(0)
+  form         String   @default("")
+  rating       Int      @default(1000)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  members     ProClubMember[]
+  homeMatches ProClubMatch[]  @relation("ProClubHome")
+  awayMatches ProClubMatch[]  @relation("ProClubAway")
+
+  @@unique([guildId, name])
+  @@unique([guildId, tag])
+  @@index([guildId, division, points])
+}
+
+model ProClubMember {
+  id           String      @id @default(cuid())
+  clubId       String
+  userId       String      @unique
+  role         ProClubRole @default(MEMBER)
+  proPos       Position    @default(FWD)
+  proOverall   Int         @default(80)
+  proPlayStyle String      @default("Finesse Shot+")
+  goals        Int         @default(0)
+  assists      Int         @default(0)
+  cleanSheets  Int         @default(0)
+  motmCount    Int         @default(0)
+  joinedAt     DateTime    @default(now())
+
+  club ProClub @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  user User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ProClubMatch {
+  id           String   @id @default(cuid())
+  guildId      String
+  homeClubId   String
+  awayClubId   String?
+  awayClubName String
+  homeScore    Int
+  awayScore    Int
+  division     Int
+  summaryJson  Json
+  createdAt    DateTime @default(now())
+
+  homeClub ProClub  @relation("ProClubHome", fields: [homeClubId], references: [id], onDelete: Cascade)
+  awayClub ProClub? @relation("ProClubAway", fields: [awayClubId], references: [id], onDelete: SetNull)
+
+  @@index([guildId, createdAt])
+}
+
+model UserTaskProgress {
+  id        String   @id @default(cuid())
+  userId    String
+  taskKey   String
+  periodKey String
+  progress  Int      @default(0)
+  claimed   Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, taskKey, periodKey])
+  @@index([userId, periodKey])
+}
