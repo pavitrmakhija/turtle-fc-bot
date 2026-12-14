@@ -61,6 +61,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    env_file:
+      - .env
     environment:
       DATABASE_URL: postgresql://postgres:turtle_pg_password@postgres:5432/turtle_bot
       WEB_PORT: "3000"

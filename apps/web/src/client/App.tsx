@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, LayoutDashboard, Shield, Users } from "lucide-react";
+import { Download, LayoutDashboard, LogOut, Shield, Users } from "lucide-react";
+import { LoginScreen } from "./components/LoginScreen";
 import { ManagersTab } from "./components/ManagersTab";
 import { OverviewTab } from "./components/OverviewTab";
 import { PlayerEditorModal } from "./components/PlayerEditorModal";
@@ -9,6 +10,8 @@ import type { DashboardManager, DashboardPlayer, OverviewResponse } from "./type
 type Tab = "players" | "managers" | "overview";
 
 export function App() {
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
   const [tab, setTab] = useState<Tab>("players");
   const [players, setPlayers] = useState<DashboardPlayer[]>([]);
   const [managers, setManagers] = useState<DashboardManager[]>([]);
@@ -28,6 +31,10 @@ export function App() {
         fetch("/api/managers"),
         fetch("/api/overview"),
       ]);
+      if (pRes.status === 401 || mRes.status === 401 || oRes.status === 401) {
+        setAuthenticated(false);
+        return;
+      }
       const [pData, mData, oData] = await Promise.all([
         pRes.json() as Promise<{ players: DashboardPlayer[] }>,
         mRes.json() as Promise<{ managers: DashboardManager[] }>,
@@ -42,8 +49,47 @@ export function App() {
   }, [showToast]);
 
   useEffect(() => {
-    void loadAll();
+    void (async () => {
+      try {
+        const res = await fetch("/api/auth/me");
+        const data = (await res.json()) as { authenticated?: boolean };
+        const ok = Boolean(data.authenticated);
+        setAuthenticated(ok);
+        if (ok) await loadAll();
+      } catch {
+        setAuthenticated(false);
+      } finally {
+        setAuthChecked(true);
+      }
+    })();
   }, [loadAll]);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    setAuthenticated(false);
+    setPlayers([]);
+    setManagers([]);
+    setOverview(null);
+  };
+
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#090d16] text-xs text-slate-400">
+        Checking admin session...
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return (
+      <LoginScreen
+        onSuccess={() => {
+          setAuthenticated(true);
+          void loadAll();
+        }}
+      />
+    );
+  }
 
   const handlePlayerSaved = (saved: DashboardPlayer, created: boolean) => {
     setPlayers((prev) =>
@@ -109,6 +155,15 @@ export function App() {
               <Download className="h-3.5 w-3.5 text-emerald-400" />
               Export CSV
             </a>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#111827] px-3 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5 text-red-400" />
+              Lock
+            </button>
           </div>
         </div>
       </header>

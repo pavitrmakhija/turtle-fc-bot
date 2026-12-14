@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import express from "express";
 import { createPrismaClient } from "@turtle/database";
 import { createApiRouter } from "./api.js";
+import { createAuthRouter, requireAdminAuth } from "./auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootEnv = path.resolve(process.cwd(), "../../.env");
@@ -16,7 +17,8 @@ const { prisma, pool } = createPrismaClient();
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
-app.use("/api", createApiRouter(prisma));
+app.use("/api/auth", createAuthRouter());
+app.use("/api", requireAdminAuth, createApiRouter(prisma));
 
 const clientDir = path.resolve(__dirname, "../client");
 if (fs.existsSync(clientDir)) {
