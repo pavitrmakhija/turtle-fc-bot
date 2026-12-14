@@ -7,3 +7,4 @@ dist/
 .DS_Store
 services/match-engine/match-engine
 services/match-engine/match-engine.exe
+*.xlsx
