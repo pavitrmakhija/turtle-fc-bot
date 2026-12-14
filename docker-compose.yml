@@ -53,21 +53,5 @@ services:
       MATCH_ENGINE_URL: http://match-engine:8080
       DEPLOY_COMMANDS_ON_START: "true"
 
-  web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-    restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-    env_file:
-      - .env
-    environment:
-      DATABASE_URL: postgresql://postgres:turtle_pg_password@postgres:5432/turtle_bot
-      WEB_PORT: "3000"
-    ports:
-      - "3000:3000"
-
 volumes:
   turtle_pgdata:

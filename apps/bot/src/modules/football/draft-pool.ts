@@ -37,6 +37,7 @@ function makeDepthPlayer(
     phy: Math.max(58, overall - 2),
     playStyle,
     trait: "Team Player",
+    cardImageUrl: null,
   };
 }
 

@@ -27,6 +27,7 @@ test("catalog includes 100 Icons, 100 Heroes, 15 players per top 15 club, and 30
   assert.equal(SEED_PLAYERS.filter((p) => p.rarity === "ICON").length, 100);
   assert.equal(SEED_PLAYERS.filter((p) => p.rarity === "HERO").length, 100);
   assert.equal(SEED_MANAGERS.length, 30);
+  assert.ok(SEED_PLAYERS.filter((p) => Boolean(p.cardImageUrl)).length >= 400);
 });
 
 test("isPlayerEligibleForSlot enforces strict altPositions (e.g. Cech GK only, Mbappe ST/LW)", () => {

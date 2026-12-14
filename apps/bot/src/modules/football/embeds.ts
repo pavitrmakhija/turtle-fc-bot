@@ -24,6 +24,9 @@ export function buildPlayerCardEmbed(player: Player, subtitle?: string): EmbedBu
   if (subtitle) {
     embed.setDescription(subtitle);
   }
+  if (player.cardImageUrl) {
+    embed.setImage(player.cardImageUrl);
+  }
   return embed;
 }
 
@@ -49,7 +52,10 @@ export function buildPackEmbed(
     )
     .setFooter({ text: "Use /draft to build your XI or /trade to swap players" });
 
-  if (gifUrl) {
+  if (best?.cardImageUrl) {
+    embed.setImage(best.cardImageUrl);
+    if (gifUrl) embed.setThumbnail(gifUrl);
+  } else if (gifUrl) {
     embed.setImage(gifUrl);
   }
   return embed;

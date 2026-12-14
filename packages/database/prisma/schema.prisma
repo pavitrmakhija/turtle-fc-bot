@@ -131,12 +131,13 @@ model Player {
   club         String
   nation    String
   overall   Int
-  pac       Int
-  sho       Int
-  pas       Int
-  dri       Int
-  def       Int
-  phy       Int
+  pac          Int
+  sho          Int
+  pas          Int
+  dri          Int
+  def          Int
+  phy          Int
+  cardImageUrl String?
 
   owners UserPlayer[]
 

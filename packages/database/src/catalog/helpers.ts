@@ -21,6 +21,7 @@ export interface SeedPlayer {
   dri: number;
   def: number;
   phy: number;
+  cardImageUrl?: string | null;
 }
 
 export interface SeedManager {
