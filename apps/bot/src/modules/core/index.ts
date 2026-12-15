@@ -22,7 +22,7 @@ const helpCommand: SlashCommand = {
       .setTitle("🐢 The Turtle — Command Guide")
       .setColor(0x2ecc71)
       .setDescription(
-        "Modular Discord football bot with DraftDex Mode, Turtle Tactics, Pro Clubs, and Owner Tools.\nRun `/tutorial` for an interactive walkthrough menu!",
+        "Modular Discord football bot with **Turtle Dex**, **Stadium Duels (`1v1`–`5v5`)**, **Turtle Tactics**, and **Pro Clubs**.\nRun `/tutorial` for an interactive walkthrough menu!",
       );
 
     for (const mod of ctx.getModules()) {

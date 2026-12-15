@@ -37,13 +37,41 @@ const TUTORIAL_PAGES: TutorialPage[] = [
     fields: [
       {
         name: "Quick Modes Overview",
-        value: "• **⚽ Duel Mode (`1v1`–`5v5`)** — Live team draft & simulation\n• **⚡ Turtle Tactics** — Turn-based EA FC 26 pitch battles\n• **🏟️ Pro Clubs** — Found a club & climb the League Table",
+        value:
+          "• **🐢 Turtle Dex** — Catch spawns, packs, cards, upgrades & trading\n" +
+          "• **🏟️ Stadium Duels (`1v1`–`5v5`)** — Live team draft, Simulation & Real-Duel\n" +
+          "• **⚡ Turtle Tactics** — Turn-based EA FC 26 pitch battles\n" +
+          "• **🏆 Pro Clubs** — Found a club & climb the League Table",
+      },
+    ],
+  },
+  {
+    key: "turtledex",
+    label: "2. Turtle Dex (Cards, Packs & Trading)",
+    emoji: "🐢",
+    title: "🐢 Turtle Dex Mode",
+    color: 0x38bdf8,
+    description:
+      "Collect all **427 footballers & 30 managers** with RenderZ card art, upgrade cards, and trade with friends.",
+    fields: [
+      {
+        name: "Catching, Packs & Economy",
+        value:
+          "• **Chat Spawns** — Guess spawned footballers via GIF hints to claim\n" +
+          "• `/daily` & `/weekly` — Free pack drops + Coins\n" +
+          "• `/shop`, `/buy`, `/balance`, `/quicksell` & `/tasks` — Buy packs & earn Coins",
+      },
+      {
+        name: "Dex, Trading & `/cards`",
+        value:
+          "• `/inventory`, `/player <name>`, `/completion`, `/trade @user`\n" +
+          "• `/cards compare`, `/cards rankings`, `/cards upgrade`, `/cards transfer`, `/cards info`, `/cards last`, `/cards favorite`, `/cards drop`, `/cards duplicate`, `/cards collection`, `/cards count`, `/cards give`, `/cards cooldowns`",
       },
     ],
   },
   {
     key: "duel_mode",
-    label: "2. Stadium Duel Mode (1v1–5v5)",
+    label: "3. Stadium Duel Mode (1v1–5v5)",
     emoji: "🏟️",
     title: "Jump Into The Stadium — Duel Mode",
     color: 0xf97316,
@@ -66,30 +94,6 @@ const TUTORIAL_PAGES: TutorialPage[] = [
         name: "Ultimate XI 1v1",
         value: "Want to use your own saved squad instead? Run `/duel squad @opponent`!",
         inline: true,
-      },
-    ],
-  },
-  {
-    key: "packs_cards",
-    label: "3. Packs, Shop, Tasks & Cards",
-    emoji: "🎒",
-    title: "Packs, Shop, Tasks & Card Management",
-    color: 0x38bdf8,
-    description: "Grow your club with chat spawns, packs, and coin rewards.",
-    fields: [
-      {
-        name: "🛒 Shop & Tasks",
-        value:
-          "• `/shop` & `/buy` — Buy **Silver**, **Gold**, **Rare**, and **Ultra Rare** packs\n" +
-          "• `/tasks` — Complete Daily & Weekly tasks (trades, duels, spawns) for Coins\n" +
-          "• `/balance` & `/quicksell` — Check Coins & sell extra cards",
-      },
-      {
-        name: "🎒 Inventory & `/cards`",
-        value:
-          "• `/inventory` — Tabbed browser (`All`, `FWD`, `MID`, `DEF`, `GK`) + Player Inspector\n" +
-          "• `/completion` — Check how much of the 427-player & 30-manager catalog you've filled\n" +
-          "• `/cards upgrade`, `/cards transfer`, `/cards favorite`, `/cards compare`, `/cards drop`",
       },
     ],
   },
