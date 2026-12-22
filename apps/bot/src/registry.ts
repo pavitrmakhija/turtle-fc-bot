@@ -2,6 +2,7 @@ import { ModuleRegistry } from "./core/module-registry.js";
 import { adminModule } from "./modules/admin/index.js";
 import { coreModule } from "./modules/core/index.js";
 import { footballModule } from "./modules/football/index.js";
+import { moderationModule } from "./modules/moderation/index.js";
 import { proclubsModule } from "./modules/proclubs/index.js";
 import { tacticsModule } from "./modules/tactics/index.js";
 import { turtledexModule } from "./modules/turtledex/index.js";
@@ -10,6 +11,7 @@ import { turtledexModule } from "./modules/turtledex/index.js";
 export function buildModuleRegistry(): ModuleRegistry {
   const registry = new ModuleRegistry();
   registry.register(coreModule);
+  registry.register(moderationModule);
   registry.register(turtledexModule);
   registry.register(footballModule);
   registry.register(tacticsModule);

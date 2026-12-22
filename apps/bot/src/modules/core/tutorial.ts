@@ -22,22 +22,48 @@ interface TutorialPage {
 
 const TUTORIAL_PAGES: TutorialPage[] = [
   {
+    key: "moderation",
+    label: "1. Moderation",
+    emoji: "🛡️",
+    title: "🛡️ Moderation Commands",
+    color: 0xef4444,
+    description:
+      "Full Dyno-style server moderation with role-hierarchy protection & audit logging.",
+    fields: [
+      {
+        name: "Member Actions",
+        value:
+          "• `/kick`, `/ban`, `/unban` — Kick, ban (0–7d cleanup), or unban by ID\n" +
+          "• `/timeout`, `/untimeout` — Mute members (`10m`, `2h`, `1d`) or remove timeout\n" +
+          "• `/nick` — Change or reset a member's server nickname",
+      },
+      {
+        name: "Warnings, Channels & Logs",
+        value:
+          "• `/warn`, `/warnings`, `/clearwarns` — Track & clear member warnings\n" +
+          "• `/purge`, `/slowmode`, `/lock`, `/unlock` — Clean messages & control channels\n" +
+          "• `/modlog` — Set a channel for automatic audit case logs",
+      },
+    ],
+  },
+  {
     key: "overview",
-    label: "1. Basic Commands",
+    label: "2. Basic Commands",
     emoji: "🐢",
     title: "New to Turtle FC Bot?",
     color: 0x22c55e,
     description:
       "Here is an interactive guide for you!\n\n" +
-      "**1. Basic Commands:**\n" +
+      "**Basic Commands:**\n" +
       "• `/daily` — Open your **Daily Pack** (24h reset) + Coins\n" +
       "• `/weekly` — Open your **Weekly Pack** (7d reset) + Coins & Manager\n" +
       "• **Ultimate XI** (`/draft`, `/team`, `/manager`) — Build your Ultimate XI + 1 Manager, with the Tactics Board, OVR, Team Name, and Tactics Mode!\n\n" +
-      "*After you've learned the basics, jump into the stadium with **Duel Mode** (`1v1` to `5v5`) using the menu below!*",
+      "*Use the menu below to jump into **Turtle Dex**, **Duel Mode**, **Turtle Tactics**, or **Pro Clubs**!*",
     fields: [
       {
         name: "Quick Modes Overview",
         value:
+          "• **🛡️ Moderation** — Full server moderation & audit logs\n" +
           "• **🐢 Turtle Dex** — Catch spawns, packs, cards, upgrades & trading\n" +
           "• **🏟️ Stadium Duels (`1v1`–`5v5`)** — Live team draft, Simulation & Real-Duel\n" +
           "• **⚡ Turtle Tactics** — Turn-based EA FC 26 pitch battles\n" +
@@ -47,8 +73,8 @@ const TUTORIAL_PAGES: TutorialPage[] = [
   },
   {
     key: "turtledex",
-    label: "2. Turtle Dex (Cards, Packs & Trading)",
-    emoji: "🐢",
+    label: "3. Turtle Dex (Cards, Packs & Trading)",
+    emoji: "🎒",
     title: "🐢 Turtle Dex Mode",
     color: 0x38bdf8,
     description:
@@ -71,7 +97,7 @@ const TUTORIAL_PAGES: TutorialPage[] = [
   },
   {
     key: "duel_mode",
-    label: "3. Stadium Duel Mode (1v1–5v5)",
+    label: "4. Stadium Duel Mode (1v1–5v5)",
     emoji: "🏟️",
     title: "Jump Into The Stadium — Duel Mode",
     color: 0xf97316,
@@ -99,7 +125,7 @@ const TUTORIAL_PAGES: TutorialPage[] = [
   },
   {
     key: "tactics",
-    label: "4. Turtle Tactics Mode",
+    label: "5. Turtle Tactics Mode",
     emoji: "⚡",
     title: "Turtle Tactics — EA FC 26 Simulation",
     color: 0x1abc9c,
@@ -116,7 +142,7 @@ const TUTORIAL_PAGES: TutorialPage[] = [
   },
   {
     key: "proclubs",
-    label: "5. Pro Clubs & League Table",
+    label: "6. Pro Clubs & League Table",
     emoji: "🏆",
     title: "Pro Clubs & Server League Table",
     color: 0xf1c40f,

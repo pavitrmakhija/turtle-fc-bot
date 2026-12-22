@@ -28,7 +28,20 @@ const helpCommand: SlashCommand = {
     for (const mod of ctx.getModules()) {
       if (mod.commands.length === 0) continue;
       const lines = mod.commands.map((c) => `\`/${c.name}\` — ${c.description}`);
-      embed.addFields({ name: `${mod.name}`, value: lines.join("\n") });
+      let chunk = "";
+      let part = 1;
+      for (const line of lines) {
+        if (chunk.length + line.length + 1 > 980 && chunk.length > 0) {
+          embed.addFields({ name: part === 1 ? mod.name : `${mod.name} (cont.)`, value: chunk });
+          chunk = line;
+          part++;
+        } else {
+          chunk = chunk ? `${chunk}\n${line}` : line;
+        }
+      }
+      if (chunk) {
+        embed.addFields({ name: part === 1 ? mod.name : `${mod.name} (cont.)`, value: chunk });
+      }
     }
 
     await interaction.reply({ embeds: [embed], ephemeral: true });
