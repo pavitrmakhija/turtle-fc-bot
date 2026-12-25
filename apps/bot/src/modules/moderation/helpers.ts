@@ -1,29 +1,50 @@
-import { EmbedBuilder, type Guild, type GuildMember, type TextBasedChannel } from "discord.js";
+import {
+  EmbedBuilder,
+  type Guild,
+  type GuildMember,
+  type PermissionResolvable,
+  type TextBasedChannel,
+  type User,
+} from "discord.js";
 import type { ModAction } from "@turtle/database";
 import type { BotContext } from "../../core/types.js";
 
-const MAX_TIMEOUT_SECONDS = 28 * 24 * 60 * 60;
+export const MAX_TIMEOUT_SECONDS = 28 * 24 * 60 * 60;
+export const MAX_TEMPBAN_SECONDS = 365 * 24 * 60 * 60;
 
-/** Parses compact duration strings like `30s`, `10m`, `2h`, `7d` into seconds (capped at 28 days). */
-export function parseDurationSeconds(input: string): number | null {
-  const match = input.trim().toLowerCase().match(/^(\d+)(s|m|h|d)$/);
+/** Parses compact duration strings like `30s`, `10m`, `2h`, `7d`, `2w` into seconds. */
+export function parseDurationSeconds(input: string, maxSeconds = MAX_TIMEOUT_SECONDS): number | null {
+  const match = input.trim().toLowerCase().match(/^(\d+)(s|m|h|d|w)$/);
   if (!match) return null;
   const amount = Number.parseInt(match[1] ?? "0", 10);
   const unit = match[2];
   if (!Number.isFinite(amount) || amount <= 0) return null;
 
-  const mult = unit === "s" ? 1 : unit === "m" ? 60 : unit === "h" ? 3600 : 86400;
+  const mult =
+    unit === "s" ? 1 : unit === "m" ? 60 : unit === "h" ? 3600 : unit === "d" ? 86400 : 604800;
   const seconds = amount * mult;
-  if (seconds > MAX_TIMEOUT_SECONDS) return MAX_TIMEOUT_SECONDS;
-  return seconds;
+  return Math.min(seconds, maxSeconds);
 }
 
 /** Formats duration in seconds back into a readable label. */
 export function formatDuration(seconds: number): string {
+  if (seconds % 604800 === 0) return `${seconds / 604800}w`;
   if (seconds % 86400 === 0) return `${seconds / 86400}d`;
   if (seconds % 3600 === 0) return `${seconds / 3600}h`;
   if (seconds % 60 === 0) return `${seconds / 60}m`;
   return `${seconds}s`;
+}
+
+/** Returns a clear error string if the bot itself lacks the required Discord permission. */
+export function checkBotPermission(
+  botMember: GuildMember,
+  perm: PermissionResolvable,
+  permLabel: string,
+): string | null {
+  if (!botMember.permissions.has(perm)) {
+    return `❌ I need the **${permLabel}** permission to execute this command.`;
+  }
+  return null;
 }
 
 /** Validates Discord role hierarchy before kicking, banning, timing out, warning, or nicking. */
@@ -49,6 +70,23 @@ export function checkTargetHierarchy(
   }
 
   return null;
+}
+
+/** Sends an optional Dyno-style DM notice to the target user without failing if DMs are closed. */
+export async function notifyUserDm(
+  user: User,
+  guildName: string,
+  actionTitle: string,
+  reason?: string,
+  durationSec?: number,
+): Promise<void> {
+  const durLine = durationSec !== undefined ? `\n**Duration:** ${formatDuration(durationSec)}` : "";
+  const embed = new EmbedBuilder()
+    .setTitle(`🛡️ ${actionTitle} in ${guildName}`)
+    .setColor(0xf97316)
+    .setDescription(`**Reason:** ${reason?.trim() || "No reason provided"}${durLine}`)
+    .setTimestamp();
+  await user.send({ embeds: [embed] }).catch(() => undefined);
 }
 
 /** Persists a ModerationCase row and posts an audit embed to the guild's configured mod-log channel. */

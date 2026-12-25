@@ -2,41 +2,47 @@ import type { BotModule } from "../../core/types.js";
 import {
   banCommand,
   kickCommand,
-  nickCommand,
-  timeoutCommand,
+  softbanCommand,
+  tempbanCommand,
   unbanCommand,
-  untimeoutCommand,
 } from "./actions.js";
 import {
-  clearwarnsCommand,
-  lockCommand,
+  caseCommand,
   modlogCommand,
+  modlogsCommand,
   purgeCommand,
-  slowmodeCommand,
-  unlockCommand,
-  warnCommand,
-  warningsCommand,
+  reasonCommand,
 } from "./channels-warnings.js";
+import { lockCommand, roleCommand, slowmodeCommand, unlockCommand } from "./channel-roles.js";
+import { nickCommand, timeoutCommand, untimeoutCommand } from "./timeout-nick.js";
+import { clearwarnsCommand, delwarnCommand, warnCommand, warningsCommand } from "./warnings.js";
 
-/** Dyno-style server moderation commands with role-hierarchy enforcement and PostgreSQL audit logs. */
+/** Complete Dyno-inspired server moderation commands with hierarchy checks & PostgreSQL audit logging. */
 export const moderationModule: BotModule = {
   id: "moderation",
   name: "🛡️ Moderation",
-  description: "Kick, ban, timeout, warn, purge, slowmode, lock, and audit logging",
+  description: "Dyno-style kick, ban, softban, tempban, timeout, warn, purge, roles, slowmode, lock & audit logs",
   commands: [
     kickCommand,
     banCommand,
+    softbanCommand,
+    tempbanCommand,
     unbanCommand,
     timeoutCommand,
     untimeoutCommand,
     nickCommand,
-    purgeCommand,
+    roleCommand,
     warnCommand,
     warningsCommand,
+    delwarnCommand,
     clearwarnsCommand,
-    modlogCommand,
+    purgeCommand,
     slowmodeCommand,
     lockCommand,
     unlockCommand,
+    caseCommand,
+    modlogsCommand,
+    reasonCommand,
+    modlogCommand,
   ],
 };

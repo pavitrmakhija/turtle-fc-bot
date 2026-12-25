@@ -7,11 +7,11 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { buildModActionEmbed, checkTargetHierarchy, recordModCase } from "./helpers.js";
+import { checkBotPermission, formatDuration, recordModCase } from "./helpers.js";
 
 export const purgeCommand: SlashCommand = {
   name: "purge",
-  description: "Bulk delete up to 100 messages in this channel",
+  description: "Bulk delete up to 100 messages in a channel",
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
@@ -29,6 +29,13 @@ export const purgeCommand: SlashCommand = {
       await interaction.reply({ content: "❌ Purge can only be used in a server text channel.", ephemeral: true });
       return;
     }
+    const bot = await interaction.guild.members.fetchMe().catch(() => null);
+    const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.ManageMessages, "Manage Messages") : null;
+    if (botErr) {
+      await interaction.reply({ content: botErr, ephemeral: true });
+      return;
+    }
+
     const amount = interaction.options.getInteger("amount", true);
     const filterUser = interaction.options.getUser("user");
     const ch = interaction.channel as TextChannel;
@@ -53,105 +60,76 @@ export const purgeCommand: SlashCommand = {
       action: "PURGE",
       reason: `Purged ${deletedCount} message(s) in #${ch.name}`,
     });
-    await interaction.editReply(`🧹 Deleted **${deletedCount}** message(s) (Discord cannot bulk-delete messages older than 14 days).`);
+    await interaction.editReply(`🧹 Deleted **${deletedCount}** message(s) (Discord ignores messages older than 14 days).`);
   },
 };
 
-export const warnCommand: SlashCommand = {
-  name: "warn",
-  description: "Issue an official warning to a member",
+export const caseCommand: SlashCommand = {
+  name: "case",
+  description: "Inspect a moderation case by Case ID",
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
       .setName(this.name)
       .setDescription(this.description)
       .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
-      .addUserOption((o) => o.setName("user").setDescription("Member to warn").setRequired(true))
-      .addStringOption((o) => o.setName("reason").setDescription("Warning reason").setRequired(true))
+      .addIntegerOption((o) => o.setName("case_id").setDescription("Case ID number").setMinValue(1).setRequired(true))
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    if (!interaction.guild) {
-      await interaction.reply({ content: "Moderation commands can only be used in a server.", ephemeral: true });
+    if (!interaction.guild) return;
+    const caseId = interaction.options.getInteger("case_id", true);
+    const row = await ctx.prisma.moderationCase.findFirst({
+      where: { id: caseId, guildId: interaction.guild.id },
+    });
+    if (!row) {
+      await interaction.reply({ content: `❌ Case **#${caseId}** not found in this server.`, ephemeral: true });
       return;
     }
-    const user = interaction.options.getUser("user", true);
-    const reason = interaction.options.getString("reason", true).trim();
-    const [mod, target, bot] = await Promise.all([
-      interaction.guild.members.fetch(interaction.user.id).catch(() => null),
-      interaction.guild.members.fetch(user.id).catch(() => null),
-      interaction.guild.members.fetchMe().catch(() => null),
-    ]);
-    if (mod && target && bot) {
-      const err = checkTargetHierarchy(interaction.guild, mod, target, bot);
-      if (err) {
-        await interaction.reply({ content: err, ephemeral: true });
-        return;
-      }
-    }
-
-    await ctx.prisma.warning.create({
-      data: {
-        guildId: interaction.guild.id,
-        userId: user.id,
-        moderatorId: interaction.user.id,
-        reason,
-      },
-    });
-    const activeCount = await ctx.prisma.warning.count({
-      where: { guildId: interaction.guild.id, userId: user.id, active: true },
-    });
-    const caseId = await recordModCase(ctx, interaction.guild, {
-      targetId: user.id,
-      targetTag: user.username,
-      moderatorId: interaction.user.id,
-      moderatorTag: interaction.user.username,
-      action: "WARN",
-      reason,
-    });
-
-    await interaction.reply({
-      embeds: [
-        buildModActionEmbed(caseId, `Member Warned (${activeCount} active)`, `<@${user.id}>`, reason),
-      ],
-    });
+    const embed = new EmbedBuilder()
+      .setTitle(`📋 Case #${row.id}  •  ${row.action}`)
+      .setColor(0x38bdf8)
+      .addFields(
+        { name: "Target", value: `<@${row.targetId}> (\`${row.targetId}\`)`, inline: true },
+        { name: "Moderator", value: `<@${row.moderatorId}>`, inline: true },
+        ...(row.durationSec ? [{ name: "Duration", value: formatDuration(row.durationSec), inline: true }] : []),
+        { name: "Reason", value: row.reason ?? "*No reason provided*", inline: false },
+      )
+      .setTimestamp(row.createdAt);
+    await interaction.reply({ embeds: [embed], ephemeral: true });
   },
 };
 
-export const warningsCommand: SlashCommand = {
-  name: "warnings",
-  description: "View active warnings for a member",
+export const modlogsCommand: SlashCommand = {
+  name: "modlogs",
+  description: "View full moderation history for a user",
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
       .setName(this.name)
       .setDescription(this.description)
       .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
-      .addUserOption((o) => o.setName("user").setDescription("Member to inspect").setRequired(true))
+      .addUserOption((o) => o.setName("user").setDescription("User to inspect").setRequired(true))
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    if (!interaction.guild) {
-      await interaction.reply({ content: "Moderation commands can only be used in a server.", ephemeral: true });
-      return;
-    }
+    if (!interaction.guild) return;
     const user = interaction.options.getUser("user", true);
-    const list = await ctx.prisma.warning.findMany({
-      where: { guildId: interaction.guild.id, userId: user.id, active: true },
+    const cases = await ctx.prisma.moderationCase.findMany({
+      where: { guildId: interaction.guild.id, targetId: user.id },
       orderBy: { createdAt: "desc" },
       take: 15,
     });
-
     const embed = new EmbedBuilder()
-      .setTitle(`⚠️ Active Warnings — ${user.username}`)
-      .setColor(list.length > 0 ? 0xf97316 : 0x22c55e)
+      .setTitle(`📜 Modlogs — ${user.username}`)
+      .setColor(cases.length > 0 ? 0xf97316 : 0x22c55e)
       .setDescription(
-        list.length === 0
-          ? "No active warnings."
-          : list
+        cases.length === 0
+          ? "Clean record — zero moderation cases."
+          : cases
               .map(
-                (w, i) =>
-                  `**${i + 1}.** ${w.reason} *(by <@${w.moderatorId}> • <t:${Math.floor(w.createdAt.getTime() / 1000)}:R>)*`,
+                (c) =>
+                  `**#${c.id} [${c.action}]** ${c.reason ?? "No reason"} *(by <@${c.moderatorId}> • <t:${Math.floor(c.createdAt.getTime() / 1000)}:R>)*`,
               )
               .join("\n"),
       );
@@ -159,30 +137,30 @@ export const warningsCommand: SlashCommand = {
   },
 };
 
-export const clearwarnsCommand: SlashCommand = {
-  name: "clearwarns",
-  description: "Clear all active warnings for a member",
+export const reasonCommand: SlashCommand = {
+  name: "reason",
+  description: "Update the reason on an existing moderation case",
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
       .setName(this.name)
       .setDescription(this.description)
       .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
-      .addUserOption((o) => o.setName("user").setDescription("Member").setRequired(true))
+      .addIntegerOption((o) => o.setName("case_id").setDescription("Case ID number").setMinValue(1).setRequired(true))
+      .addStringOption((o) => o.setName("reason").setDescription("New reason").setRequired(true))
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    if (!interaction.guild) {
-      await interaction.reply({ content: "Moderation commands can only be used in a server.", ephemeral: true });
-      return;
-    }
-    const user = interaction.options.getUser("user", true);
-    const res = await ctx.prisma.warning.updateMany({
-      where: { guildId: interaction.guild.id, userId: user.id, active: true },
-      data: { active: false },
+    if (!interaction.guild) return;
+    const caseId = interaction.options.getInteger("case_id", true);
+    const reason = interaction.options.getString("reason", true).trim();
+    const res = await ctx.prisma.moderationCase.updateMany({
+      where: { id: caseId, guildId: interaction.guild.id },
+      data: { reason },
     });
     await interaction.reply({
-      content: `✅ Cleared **${res.count}** active warning(s) for <@${user.id}>.`,
+      content: res.count > 0 ? `✅ Updated **Case #${caseId}** reason to: ${reason}` : `❌ Case **#${caseId}** not found.`,
+      ephemeral: true,
     });
   },
 };
@@ -206,10 +184,7 @@ export const modlogCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    if (!interaction.guild) {
-      await interaction.reply({ content: "Moderation commands can only be used in a server.", ephemeral: true });
-      return;
-    }
+    if (!interaction.guild) return;
     const channel = interaction.options.getChannel("channel");
     await ctx.prisma.guildConfig.upsert({
       where: { guildId: interaction.guild.id },
@@ -222,78 +197,5 @@ export const modlogCommand: SlashCommand = {
         : "📋 Moderation audit log channel disabled.",
       ephemeral: true,
     });
-  },
-};
-
-export const slowmodeCommand: SlashCommand = {
-  name: "slowmode",
-  description: "Set channel slowmode in seconds (0 to disable)",
-  moduleId: "moderation",
-  toJSON() {
-    return new SlashCommandBuilder()
-      .setName(this.name)
-      .setDescription(this.description)
-      .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
-      .addIntegerOption((o) =>
-        o.setName("seconds").setDescription("Cooldown in seconds (0–21600)").setMinValue(0).setMaxValue(21600).setRequired(true),
-      )
-      .toJSON();
-  },
-  async execute(interaction: ChatInputCommandInteraction) {
-    if (!interaction.guild || !interaction.channel || !("setRateLimitPerUser" in interaction.channel)) {
-      await interaction.reply({ content: "❌ Slowmode can only be changed on server text channels.", ephemeral: true });
-      return;
-    }
-    const seconds = interaction.options.getInteger("seconds", true);
-    await (interaction.channel as TextChannel).setRateLimitPerUser(seconds);
-    await interaction.reply({
-      content: seconds === 0 ? "🐢 Slowmode disabled in this channel." : `🐢 Slowmode set to **${seconds}s** in this channel.`,
-    });
-  },
-};
-
-export const lockCommand: SlashCommand = {
-  name: "lock",
-  description: "Lock this channel so @everyone cannot send messages",
-  moduleId: "moderation",
-  toJSON() {
-    return new SlashCommandBuilder()
-      .setName(this.name)
-      .setDescription(this.description)
-      .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
-      .toJSON();
-  },
-  async execute(interaction: ChatInputCommandInteraction) {
-    if (!interaction.guild || !interaction.channel || !("permissionOverwrites" in interaction.channel)) {
-      await interaction.reply({ content: "❌ Can only lock server text channels.", ephemeral: true });
-      return;
-    }
-    await (interaction.channel as TextChannel).permissionOverwrites.edit(interaction.guild.roles.everyone, {
-      SendMessages: false,
-    });
-    await interaction.reply({ content: "🔒 Channel locked for `@everyone`." });
-  },
-};
-
-export const unlockCommand: SlashCommand = {
-  name: "unlock",
-  description: "Unlock this channel for @everyone",
-  moduleId: "moderation",
-  toJSON() {
-    return new SlashCommandBuilder()
-      .setName(this.name)
-      .setDescription(this.description)
-      .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
-      .toJSON();
-  },
-  async execute(interaction: ChatInputCommandInteraction) {
-    if (!interaction.guild || !interaction.channel || !("permissionOverwrites" in interaction.channel)) {
-      await interaction.reply({ content: "❌ Can only unlock server text channels.", ephemeral: true });
-      return;
-    }
-    await (interaction.channel as TextChannel).permissionOverwrites.edit(interaction.guild.roles.everyone, {
-      SendMessages: null,
-    });
-    await interaction.reply({ content: "🔓 Channel unlocked for `@everyone`." });
   },
 };

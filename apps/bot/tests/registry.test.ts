@@ -1,66 +1,70 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildModuleRegistry } from "../src/registry.js";
-import { formatDuration, parseDurationSeconds } from "../src/modules/moderation/helpers.js";
+import { renderTfcTutorialView, tfcCommand } from "../src/modules/core/tutorial.js";
+import {
+  formatDuration,
+  MAX_TEMPBAN_SECONDS,
+  parseDurationSeconds,
+} from "../src/modules/moderation/helpers.js";
 
-test("buildModuleRegistry registers Moderation, Turtle Dex, football modes, and core/admin", () => {
+test("buildModuleRegistry exposes only core and moderation while keeping old modes hidden", () => {
   const registry = buildModuleRegistry();
   const moduleIds = registry.getModules().map((m) => m.id);
-  assert.deepEqual(moduleIds, ["core", "moderation", "turtledex", "football", "tactics", "proclubs", "admin"]);
-
-  const dexMod = registry.getModules().find((m) => m.id === "turtledex")!;
-  assert.equal(dexMod.name, "🐢 Turtle Dex");
+  assert.deepEqual(moduleIds, ["core", "moderation"]);
 
   const modMod = registry.getModules().find((m) => m.id === "moderation")!;
   assert.equal(modMod.name, "🛡️ Moderation");
-  const modCmds = new Set(modMod.commands.map((c) => c.name));
-  for (const modExpected of [
-    "kick", "ban", "unban", "timeout", "untimeout", "nick",
-    "purge", "warn", "warnings", "clearwarns", "modlog",
-    "slowmode", "lock", "unlock",
+
+  const names = new Set(registry.getCommandJSON().map((c) => c.name));
+  assert.ok(names.has("tfc"));
+  assert.ok(names.has("help"));
+  assert.ok(names.has("ping"));
+
+  for (const modCmd of [
+    "kick", "ban", "softban", "tempban", "unban", "timeout", "untimeout", "nick", "role",
+    "warn", "warnings", "delwarn", "clearwarns", "purge", "slowmode", "lock", "unlock",
+    "case", "modlogs", "reason", "modlog",
   ]) {
-    assert.ok(modCmds.has(modExpected), `Missing moderation command: ${modExpected}`);
+    assert.ok(names.has(modCmd), `Missing moderation command: ${modCmd}`);
   }
 
-  const json = registry.getCommandJSON();
-  const names = new Set(json.map((c) => c.name));
-  for (const expected of [
-    "tutorial",
-    "help",
-    "ping",
-    "kick",
-    "ban",
-    "daily",
-    "weekly",
-    "shop",
-    "buy",
-    "balance",
-    "quicksell",
-    "tasks",
-    "inventory",
-    "completion",
-    "cards",
-    "player",
-    "trade",
-    "draft",
-    "team",
-    "manager",
-    "duel",
-    "tactics",
-    "proclub",
-    "admin",
-  ]) {
-    assert.ok(names.has(expected), `Missing command: ${expected}`);
+  for (const hidden of ["daily", "weekly", "cards", "duel", "tactics", "proclub", "admin"]) {
+    assert.equal(names.has(hidden), false, `Expected hidden command to not be exposed: ${hidden}`);
   }
 });
 
-test("moderation duration parser parses seconds, minutes, hours, and days safely", () => {
+test("/tfc tutorial renders 5-section overview and clickable Moderation command guide", () => {
+  const json = tfcCommand.toJSON();
+  assert.equal(json.name, "tfc");
+  assert.deepEqual((json.options ?? []).map((o) => o.name), ["tutorial"]);
+
+  const overview = renderTfcTutorialView("u1", "overview");
+  const desc = overview.embed.data.description ?? "";
+  assert.ok(desc.includes("Moderation"));
+  assert.ok(desc.includes("Music"));
+  assert.ok(desc.includes("Economy"));
+  assert.ok(desc.includes("FTBL"));
+  assert.ok(desc.includes("Others"));
+
+  const modPage0 = renderTfcTutorialView("u1", "mod", 0);
+  const modPage1 = renderTfcTutorialView("u1", "mod", 1);
+  const modPage2 = renderTfcTutorialView("u1", "mod", 2);
+  assert.ok(modPage0.embed.data.fields!.some((f) => f.name.includes("/softban")));
+  assert.ok(modPage1.embed.data.fields!.some((f) => f.name.includes("/delwarn")));
+  assert.ok(modPage2.embed.data.fields!.some((f) => f.name.includes("/slowmode")));
+});
+
+test("moderation duration parser parses seconds, minutes, hours, days, and weeks safely", () => {
   assert.equal(parseDurationSeconds("30s"), 30);
   assert.equal(parseDurationSeconds("10m"), 600);
   assert.equal(parseDurationSeconds("2h"), 7200);
   assert.equal(parseDurationSeconds("1d"), 86400);
+  assert.equal(parseDurationSeconds("2w"), 1209600);
   assert.equal(parseDurationSeconds("99d"), 28 * 86400);
+  assert.equal(parseDurationSeconds("90d", MAX_TEMPBAN_SECONDS), 90 * 86400);
   assert.equal(parseDurationSeconds("bad"), null);
   assert.equal(formatDuration(86400), "1d");
+  assert.equal(formatDuration(1209600), "2w");
   assert.equal(formatDuration(600), "10m");
 });
