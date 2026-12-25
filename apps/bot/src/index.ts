@@ -1,9 +1,11 @@
 import dns from "node:dns";
+import net from "node:net";
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import { createPrismaClient } from "@turtle/database";
 
-// Prefer IPv4 in Docker/WSL2 to avoid IPv6 DNS timeouts inflating Discord WS/REST latency.
+// Prefer IPv4 and disable Happy Eyeballs in Docker/WSL2 to prevent IPv6 stalls.
 dns.setDefaultResultOrder("ipv4first");
+net.setDefaultAutoSelectFamily(false);
 import { loadEnv } from "./core/env.js";
 import { createStore } from "./core/store.js";
 import type { BotContext } from "./core/types.js";
@@ -19,7 +21,6 @@ async function main() {
   const client = new Client({
     intents: [
       GatewayIntentBits.Guilds,
-      GatewayIntentBits.GuildMessages,
     ],
   });
 

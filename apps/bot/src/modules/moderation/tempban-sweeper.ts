@@ -44,6 +44,7 @@ export function startTempBanSweeper(ctx: BotContext): NodeJS.Timeout {
     }
   };
 
-  void sweep();
+  const initialTimer = setTimeout(() => void sweep(), 15_000);
+  initialTimer.unref();
   return setInterval(() => void sweep(), 60_000);
 }

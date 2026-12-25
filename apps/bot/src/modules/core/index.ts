@@ -53,19 +53,22 @@ const pingCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction, ctx) {
-    const start = Date.now();
+    const t0 = Date.now();
+    await interaction.deferReply({ ephemeral: true });
+    const apiMs = Date.now() - t0;
+
+    const engStart = Date.now();
     let engineStatus = "Standby";
     try {
       const res = await axios.get(`${ctx.env.matchEngineUrl}/health`, { timeout: 300 });
-      if (res.status === 200) engineStatus = `🟢 Ready (${Date.now() - start}ms)`;
+      if (res.status === 200) engineStatus = `🟢 Ready (${Date.now() - engStart}ms)`;
     } catch {
       engineStatus = "Standby";
     }
 
     const wsPing = ctx.client.ws.ping >= 0 ? `${ctx.client.ws.ping}ms` : "Warming up";
-    await interaction.reply({
-      content: `🐢 **Pong!** WebSocket: \`${wsPing}\` | Engine: ${engineStatus}`,
-      ephemeral: true,
+    await interaction.editReply({
+      content: `🐢 **Pong!** API: \`${apiMs}ms\` | WebSocket: \`${wsPing}\` | Engine: ${engineStatus}`,
     });
   },
 };

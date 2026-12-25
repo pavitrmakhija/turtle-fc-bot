@@ -31,11 +31,15 @@ export async function resolveMemberContext(
     await interaction.reply({ content: "Moderation commands can only be used in a server.", ephemeral: true });
     return { ok: false };
   }
-  const [moderator, target, bot] = await Promise.all([
-    interaction.guild.members.fetch(interaction.user.id).catch(() => null),
-    interaction.guild.members.fetch(targetUserId).catch(() => null),
-    interaction.guild.members.fetchMe().catch(() => null),
-  ]);
+  const moderator =
+    interaction.guild.members.cache.get(interaction.user.id) ??
+    (await interaction.guild.members.fetch(interaction.user.id).catch(() => null));
+  const target =
+    interaction.guild.members.cache.get(targetUserId) ??
+    (await interaction.guild.members.fetch(targetUserId).catch(() => null));
+  const bot =
+    interaction.guild.members.me ??
+    (await interaction.guild.members.fetchMe().catch(() => null));
   if (!moderator || !bot) {
     await interaction.reply({ content: "❌ Could not verify server permissions.", ephemeral: true });
     return { ok: false };

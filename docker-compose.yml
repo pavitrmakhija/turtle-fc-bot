@@ -38,6 +38,9 @@ services:
       context: .
       dockerfile: apps/bot/Dockerfile
     restart: unless-stopped
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     depends_on:
       postgres:
         condition: service_healthy
