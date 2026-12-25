@@ -1,5 +1,9 @@
+import dns from "node:dns";
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import { createPrismaClient } from "@turtle/database";
+
+// Prefer IPv4 in Docker/WSL2 to avoid IPv6 DNS timeouts inflating Discord WS/REST latency.
+dns.setDefaultResultOrder("ipv4first");
 import { loadEnv } from "./core/env.js";
 import { createStore } from "./core/store.js";
 import type { BotContext } from "./core/types.js";

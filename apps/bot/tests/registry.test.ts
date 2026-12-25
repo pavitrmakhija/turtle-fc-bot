@@ -53,6 +53,24 @@ test("/tfc tutorial renders 5-section overview and clickable Moderation command 
   assert.ok(modPage0.embed.data.fields!.some((f) => f.name.includes("/softban")));
   assert.ok(modPage1.embed.data.fields!.some((f) => f.name.includes("/delwarn")));
   assert.ok(modPage2.embed.data.fields!.some((f) => f.name.includes("/slowmode")));
+
+  // Every tutorial view must have strictly unique component custom_ids (Discord rejects duplicates).
+  for (const [key, page] of [
+    ["overview", undefined],
+    ["mod", 0],
+    ["mod", 1],
+    ["mod", 2],
+    ["music", undefined],
+    ["economy", undefined],
+    ["ftbl", undefined],
+    ["others", undefined],
+  ] as const) {
+    const v = renderTfcTutorialView("u1", key, page);
+    const ids = v.components.flatMap((row) =>
+      row.toJSON().components.map((c) => ("custom_id" in c ? c.custom_id : "")),
+    );
+    assert.equal(new Set(ids).size, ids.length, `Duplicate custom_id in ${key}:${page ?? ""}`);
+  }
 });
 
 test("moderation duration parser parses seconds, minutes, hours, days, and weeks safely", () => {

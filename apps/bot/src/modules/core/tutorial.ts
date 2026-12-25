@@ -51,7 +51,7 @@ const MOD_PAGES = [
 function buildSectionRows(ownerId: string, active: SectionKey | "mod", modPage?: number) {
   const row1 = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
-      .setCustomId(`core:tfctut:mod:${ownerId}:0`)
+      .setCustomId(`core:tfctut:top:${ownerId}:mod`)
       .setLabel("Moderation")
       .setEmoji("🛡️")
       .setStyle(active === "mod" ? ButtonStyle.Success : ButtonStyle.Primary),
@@ -184,6 +184,12 @@ export async function handleTfcTutorialButton(interaction: ButtonInteraction): P
   const [, , kind, ownerId, arg] = interaction.customId.split(":");
   if (ownerId !== interaction.user.id) {
     await interaction.reply({ content: "Run `/tfc tutorial` to open your own interactive guide!", ephemeral: true });
+    return true;
+  }
+
+  if (kind === "top" && arg === "mod") {
+    const view = renderTfcTutorialView(ownerId, "mod", 0);
+    await interaction.update({ embeds: [view.embed], components: view.components });
     return true;
   }
 

@@ -56,14 +56,15 @@ const pingCommand: SlashCommand = {
     const start = Date.now();
     let engineStatus = "Standby";
     try {
-      const res = await axios.get(`${ctx.env.matchEngineUrl}/health`, { timeout: 1500 });
+      const res = await axios.get(`${ctx.env.matchEngineUrl}/health`, { timeout: 300 });
       if (res.status === 200) engineStatus = `🟢 Ready (${Date.now() - start}ms)`;
     } catch {
       engineStatus = "Standby";
     }
 
+    const wsPing = ctx.client.ws.ping >= 0 ? `${ctx.client.ws.ping}ms` : "Warming up";
     await interaction.reply({
-      content: `🐢 **Pong!** WebSocket: \`${ctx.client.ws.ping}ms\` | Engine: ${engineStatus}`,
+      content: `🐢 **Pong!** WebSocket: \`${wsPing}\` | Engine: ${engineStatus}`,
       ephemeral: true,
     });
   },
