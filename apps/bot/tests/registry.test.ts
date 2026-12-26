@@ -24,7 +24,7 @@ test("buildModuleRegistry exposes core, moderation, music, and economy while kee
   assert.ok(names.has("tfc"));
   assert.ok(names.has("help"));
   assert.ok(names.has("ping"));
-  assert.ok(names.has("music"));
+  assert.ok(!names.has("music"));
 
   for (const modCmd of [
     "kick", "ban", "softban", "tempban", "unban", "timeout", "untimeout", "nick", "role",
@@ -74,7 +74,7 @@ test("/tfc tutorial renders 5-section overview and clickable Moderation command 
     ["mod", 2],
     ["econ", 0],
     ["econ", 1],
-    ["music", undefined],
+
     ["ftbl", undefined],
     ["others", undefined],
   ] as const) {
@@ -118,3 +118,4 @@ test("moderation duration parser parses seconds, minutes, hours, days, and weeks
   assert.equal(formatDuration(1209600), "2w");
   assert.equal(formatDuration(600), "10m");
 });
+

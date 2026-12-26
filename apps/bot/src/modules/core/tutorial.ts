@@ -174,9 +174,9 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
       .setTitle("🎵 Music (By Shiro)")
       .setColor(0x38bdf8)
       .setDescription(
-        "`/music play` — Stream an uploaded MP3/WAV/OGG/FLAC/M4A in VC\n" +
-          "`/music search` — Look up tracks & service links\n" +
-          "`/music stop` — Stop playback & leave VC",
+        "`t!play <title>` — Find and queue a server library track\n" +
+          "`t!queue` — Show current and upcoming tracks\n" +
+          "`t!stop` — Stop playback & leave VC",
       ),
     ftbl: new EmbedBuilder()
       .setTitle("⚽ FTBL Section")
@@ -236,3 +236,4 @@ export async function handleTfcTutorialButton(interaction: ButtonInteraction): P
   await interaction.update({ embeds: [view.embed], components: view.components });
   return true;
 }
+
