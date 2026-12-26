@@ -2,7 +2,7 @@ FROM node:22-bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
   ca-certificates \
-  fontconfig \
+  ffmpeg fontconfig \
   fonts-dejavu-core \
   openssl \
   && rm -rf /var/lib/apt/lists/*
@@ -36,3 +36,4 @@ COPY apps/bot/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && chmod +x /usr/local/bin/docker-entrypoint.sh
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+
