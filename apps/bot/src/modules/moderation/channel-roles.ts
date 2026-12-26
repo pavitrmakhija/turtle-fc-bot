@@ -4,13 +4,105 @@ import {
   SlashCommandBuilder,
   TextChannel,
   type ChatInputCommandInteraction,
+  type Role,
+  type User,
 } from "discord.js";
-import type { BotContext, SlashCommand } from "../../core/types.js";
-import { checkBotPermission } from "./helpers.js";
+import type { SlashCommand } from "../../core/types.js";
+import { descWithAlias } from "./aliases.js";
+import { checkBotPermission, modInvFromInteraction, type ModInvocation } from "./helpers.js";
+
+/** Shared slowmode handler used by /slowmode and -m throttle/@Bot throttle. */
+export async function runSlowmode(inv: ModInvocation, seconds: number, targetCh?: TextChannel | null) {
+  if (!Number.isFinite(seconds) || seconds < 0 || seconds > 21600) {
+    await inv.reply({ content: "❌ Slowmode seconds must be between `0` and `21600`.", ephemeral: true });
+    return;
+  }
+  const bot = inv.guild.members.me ?? (await inv.guild.members.fetchMe().catch(() => null));
+  const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.ManageChannels, "Manage Channels") : null;
+  if (botErr) { await inv.reply({ content: botErr, ephemeral: true }); return; }
+
+  const ch = (targetCh ?? inv.channel) as TextChannel | null;
+  if (!ch || !("setRateLimitPerUser" in ch)) {
+    await inv.reply({ content: "❌ Select a server text channel.", ephemeral: true });
+    return;
+  }
+  await ch.setRateLimitPerUser(seconds);
+  await inv.reply({
+    content: seconds === 0 ? `🐢 Slowmode disabled in <#${ch.id}>.` : `🐢 Slowmode set to **${seconds}s** in <#${ch.id}>.`,
+  });
+}
+
+/** Shared lock handler used by /lock and -m lockdown/@Bot lockdown. */
+export async function runLock(inv: ModInvocation, targetCh?: TextChannel | null, reason?: string) {
+  const bot = inv.guild.members.me ?? (await inv.guild.members.fetchMe().catch(() => null));
+  const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.ManageChannels, "Manage Channels") : null;
+  if (botErr) { await inv.reply({ content: botErr, ephemeral: true }); return; }
+
+  const ch = (targetCh ?? inv.channel) as TextChannel | null;
+  if (!ch || !("permissionOverwrites" in ch)) {
+    await inv.reply({ content: "❌ Can only lock server text channels.", ephemeral: true });
+    return;
+  }
+  await ch.permissionOverwrites.edit(inv.guild.roles.everyone, { SendMessages: false });
+  await inv.reply({ content: `🔒 <#${ch.id}> locked for \`@everyone\`.${reason ? ` **Reason:** ${reason}` : ""}` });
+}
+
+/** Shared unlock handler used by /unlock and -m reopen/@Bot reopen. */
+export async function runUnlock(inv: ModInvocation, targetCh?: TextChannel | null) {
+  const bot = inv.guild.members.me ?? (await inv.guild.members.fetchMe().catch(() => null));
+  const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.ManageChannels, "Manage Channels") : null;
+  if (botErr) { await inv.reply({ content: botErr, ephemeral: true }); return; }
+
+  const ch = (targetCh ?? inv.channel) as TextChannel | null;
+  if (!ch || !("permissionOverwrites" in ch)) {
+    await inv.reply({ content: "❌ Can only unlock server text channels.", ephemeral: true });
+    return;
+  }
+  await ch.permissionOverwrites.edit(inv.guild.roles.everyone, { SendMessages: null });
+  await inv.reply({ content: `🔓 <#${ch.id}> unlocked for \`@everyone\`.` });
+}
+
+/** Shared role handler used by /role and -m entitle/@Bot entitle. */
+export async function runRole(inv: ModInvocation, action: "add" | "remove" | "toggle", user: User, role: Role) {
+  const [mod, target, bot] = await Promise.all([
+    inv.guild.members.fetch(inv.moderatorUser.id).catch(() => null),
+    inv.guild.members.fetch(user.id).catch(() => null),
+    inv.guild.members.fetchMe().catch(() => null),
+  ]);
+  if (!mod || !target || !bot) {
+    await inv.reply({ content: "❌ Member not found in this server.", ephemeral: true });
+    return;
+  }
+  if (!mod.permissions.has(PermissionFlagsBits.ManageRoles)) {
+    await inv.reply({ content: "❌ You need the **Manage Roles** permission.", ephemeral: true });
+    return;
+  }
+  const botErr = checkBotPermission(bot, PermissionFlagsBits.ManageRoles, "Manage Roles");
+  if (botErr) { await inv.reply({ content: botErr, ephemeral: true }); return; }
+
+  if (role.position >= bot.roles.highest.position || role.managed) {
+    await inv.reply({ content: "❌ My role is not high enough to manage that role (or it's a managed role).", ephemeral: true });
+    return;
+  }
+  if (mod.id !== inv.guild.ownerId && role.position >= mod.roles.highest.position) {
+    await inv.reply({ content: "❌ You cannot assign/remove a role equal to or higher than yours.", ephemeral: true });
+    return;
+  }
+
+  const hasRole = target.roles.cache.has(role.id);
+  const shouldAdd = action === "add" || (action === "toggle" && !hasRole);
+  if (shouldAdd) {
+    await target.roles.add(role.id, `Updated by ${inv.moderatorUser.username}`);
+    await inv.reply({ content: `✅ Added role <@&${role.id}> to <@${target.id}>.` });
+  } else {
+    await target.roles.remove(role.id, `Updated by ${inv.moderatorUser.username}`);
+    await inv.reply({ content: `✅ Removed role <@&${role.id}> from <@${target.id}>.` });
+  }
+}
 
 export const slowmodeCommand: SlashCommand = {
   name: "slowmode",
-  description: "Set channel slowmode in seconds (0 to disable)",
+  description: descWithAlias("slowmode", "Set channel slowmode (0–21600s)"),
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
@@ -26,32 +118,15 @@ export const slowmodeCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction) {
-    if (!interaction.guild) {
-      await interaction.reply({ content: "❌ Can only be used in a server.", ephemeral: true });
-      return;
-    }
-    const bot = await interaction.guild.members.fetchMe().catch(() => null);
-    const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.ManageChannels, "Manage Channels") : null;
-    if (botErr) {
-      await interaction.reply({ content: botErr, ephemeral: true });
-      return;
-    }
-    const seconds = interaction.options.getInteger("seconds", true);
-    const ch = (interaction.options.getChannel("channel") ?? interaction.channel) as TextChannel | null;
-    if (!ch || !("setRateLimitPerUser" in ch)) {
-      await interaction.reply({ content: "❌ Select a server text channel.", ephemeral: true });
-      return;
-    }
-    await ch.setRateLimitPerUser(seconds);
-    await interaction.reply({
-      content: seconds === 0 ? `🐢 Slowmode disabled in <#${ch.id}>.` : `🐢 Slowmode set to **${seconds}s** in <#${ch.id}>.`,
-    });
+    const inv = modInvFromInteraction(interaction);
+    if (!inv) return;
+    await runSlowmode(inv, interaction.options.getInteger("seconds", true), interaction.options.getChannel("channel") as TextChannel | null);
   },
 };
 
 export const lockCommand: SlashCommand = {
   name: "lock",
-  description: "Lock a channel so @everyone cannot send messages",
+  description: descWithAlias("lock", "Lock a channel for @everyone"),
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
@@ -65,29 +140,15 @@ export const lockCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction) {
-    if (!interaction.guild) return;
-    const bot = await interaction.guild.members.fetchMe().catch(() => null);
-    const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.ManageChannels, "Manage Channels") : null;
-    if (botErr) {
-      await interaction.reply({ content: botErr, ephemeral: true });
-      return;
-    }
-    const ch = (interaction.options.getChannel("channel") ?? interaction.channel) as TextChannel | null;
-    const reason = interaction.options.getString("reason")?.trim();
-    if (!ch || !("permissionOverwrites" in ch)) {
-      await interaction.reply({ content: "❌ Can only lock server text channels.", ephemeral: true });
-      return;
-    }
-    await ch.permissionOverwrites.edit(interaction.guild.roles.everyone, { SendMessages: false });
-    await interaction.reply({
-      content: `🔒 <#${ch.id}> locked for \`@everyone\`.${reason ? ` **Reason:** ${reason}` : ""}`,
-    });
+    const inv = modInvFromInteraction(interaction);
+    if (!inv) return;
+    await runLock(inv, interaction.options.getChannel("channel") as TextChannel | null, interaction.options.getString("reason")?.trim());
   },
 };
 
 export const unlockCommand: SlashCommand = {
   name: "unlock",
-  description: "Unlock a channel for @everyone",
+  description: descWithAlias("unlock", "Unlock a channel for @everyone"),
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
@@ -100,26 +161,15 @@ export const unlockCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction) {
-    if (!interaction.guild) return;
-    const bot = await interaction.guild.members.fetchMe().catch(() => null);
-    const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.ManageChannels, "Manage Channels") : null;
-    if (botErr) {
-      await interaction.reply({ content: botErr, ephemeral: true });
-      return;
-    }
-    const ch = (interaction.options.getChannel("channel") ?? interaction.channel) as TextChannel | null;
-    if (!ch || !("permissionOverwrites" in ch)) {
-      await interaction.reply({ content: "❌ Can only unlock server text channels.", ephemeral: true });
-      return;
-    }
-    await ch.permissionOverwrites.edit(interaction.guild.roles.everyone, { SendMessages: null });
-    await interaction.reply({ content: `🔓 <#${ch.id}> unlocked for \`@everyone\`.` });
+    const inv = modInvFromInteraction(interaction);
+    if (!inv) return;
+    await runUnlock(inv, interaction.options.getChannel("channel") as TextChannel | null);
   },
 };
 
 export const roleCommand: SlashCommand = {
   name: "role",
-  description: "Add, remove, or toggle a role on a member",
+  description: descWithAlias("role", "Add, remove, or toggle a member's role"),
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
@@ -141,43 +191,12 @@ export const roleCommand: SlashCommand = {
       .addRoleOption((o) => o.setName("role").setDescription("Role to assign/remove").setRequired(true))
       .toJSON();
   },
-  async execute(interaction: ChatInputCommandInteraction, _ctx: BotContext) {
-    if (!interaction.guild) return;
-    const action = interaction.options.getString("action", true);
+  async execute(interaction: ChatInputCommandInteraction) {
+    const inv = modInvFromInteraction(interaction);
+    if (!inv) return;
+    const action = interaction.options.getString("action", true) as "add" | "remove" | "toggle";
     const user = interaction.options.getUser("user", true);
-    const role = interaction.options.getRole("role", true);
-
-    const [mod, target, bot] = await Promise.all([
-      interaction.guild.members.fetch(interaction.user.id).catch(() => null),
-      interaction.guild.members.fetch(user.id).catch(() => null),
-      interaction.guild.members.fetchMe().catch(() => null),
-    ]);
-    if (!mod || !target || !bot) {
-      await interaction.reply({ content: "❌ Member not found in this server.", ephemeral: true });
-      return;
-    }
-    const botErr = checkBotPermission(bot, PermissionFlagsBits.ManageRoles, "Manage Roles");
-    if (botErr) {
-      await interaction.reply({ content: botErr, ephemeral: true });
-      return;
-    }
-    if (role.position >= bot.roles.highest.position || role.managed) {
-      await interaction.reply({ content: "❌ My role is not high enough to manage that role (or it's a managed bot role).", ephemeral: true });
-      return;
-    }
-    if (mod.id !== interaction.guild.ownerId && role.position >= mod.roles.highest.position) {
-      await interaction.reply({ content: "❌ You cannot assign/remove a role equal to or higher than yours.", ephemeral: true });
-      return;
-    }
-
-    const hasRole = target.roles.cache.has(role.id);
-    const shouldAdd = action === "add" || (action === "toggle" && !hasRole);
-    if (shouldAdd) {
-      await target.roles.add(role.id, `Updated by ${interaction.user.username}`);
-      await interaction.reply({ content: `✅ Added role <@&${role.id}> to <@${target.id}>.` });
-    } else {
-      await target.roles.remove(role.id, `Updated by ${interaction.user.username}`);
-      await interaction.reply({ content: `✅ Removed role <@&${role.id}> from <@${target.id}>.` });
-    }
+    const role = interaction.options.getRole("role", true) as Role;
+    await runRole(inv, action, user, role);
   },
 };

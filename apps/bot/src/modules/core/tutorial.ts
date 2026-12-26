@@ -12,66 +12,65 @@ type SectionKey = "overview" | "music" | "ftbl" | "others";
 
 const ECON_PAGES = [
   {
-    title: "🪙 Economy (TUC) — Wallet, Daily & Social (1/2)",
-    description: "Turtle FC's UwU Currency (**TUC**) — OwO-style wallet, daily streaks, gifts & quests.",
-    fields: [
-      { name: "/cash [@user]", value: "Inspect your **TUC** balance, daily streak, cookies received & luck points." },
-      { name: "/daily", value: "Claim daily **TUC** (`250` base + `+50`/streak day up to `+1,000` bonus!)." },
-      { name: "/give @user <amount>", value: "Send **TUC** (`500`, `10k`, `half`, `all`) safely to another user." },
-      { name: "/cookie @user", value: "Share a daily cookie (`+50 TUC` you, `+100 TUC` them + cookie tally)." },
-      { name: "/pray [@user]  •  /curse @user", value: "Bless (+1 Luck, `+15 TUC`) or playfully curse (-1 Luck) someone every 5m." },
-      { name: "/checklist  •  /lb [category]", value: "Track daily OwO-style quests for bonus TUC & browse Top 10 leaderboards." },
-    ],
+    title: "🪙 Economy (TUC) — Wallet & Social (1/2)",
+    description:
+      "Turtle FC's UwU Currency (**TUC**)\n\n" +
+      "`/cash [@user]` — Balance, streak, cookies & luck\n" +
+      "`/daily` — Daily **TUC** (`250` + streak bonus)\n" +
+      "`/give @user <amt>` — Transfer **TUC** (`10k`, `half`, `all`)\n" +
+      "`/cookie @user` — Daily cookie (`+50` you / `+100` them)\n" +
+      "`/pray` · `/curse` — `+1` / `-1` Lucky Points every `5m`\n" +
+      "`/checklist` · `/lb` — Daily quests & Top 10 rankings",
   },
   {
-    title: "🪙 Economy (TUC) — OwO Betting Games (2/2)",
-    description: "Risk your **TUC** up to `250,000 TUC` per bet! Supports `all`, `half`, `10k`.",
-    fields: [
-      { name: "/coinflip <amount> [heads|tails]", value: "50/50 double-or-nothing coin flip (**2x** payout + Flip Again button)." },
-      { name: "/bj <amount>", value: "Full interactive **Blackjack** (Hit, Stand, Double Down, Natural **2.5x**)." },
-      { name: "/slots <amount>", value: "Spin 3 weighted OwO reels — match `🐢 🐢 🐢` for the **10x Jackpot**!" },
-      { name: "/highlow <amount>", value: "Guess if the hidden number (`1–100`) is Higher (`1.8x`), Lower (`1.8x`), or Same (**5x**)." },
-      { name: "/mines <amount> [bombs]", value: "Interactive 4x4 grid with `3–10` bombs — tap 💎 tiles & Cash Out anytime!" },
-      { name: "/lottery [amount]", value: "Enter the daily UTC jackpot pool — winner takes 100% of the pot via DM." },
-    ],
+    title: "🎲 Economy (TUC) — Betting & Games (2/2)",
+    description:
+      "Cap: `250,000 TUC` per bet · Supports `all`, `half`, `10k`\n\n" +
+      "`/coinflip <amt> [side]` — 50/50 double or nothing (**2x**)\n" +
+      "`/bj <amt>` — Blackjack vs Dealer (Natural **2.5x**)\n" +
+      "`/slots <amt>` — 3-reel slots (`🐢🐢🐢` = **10x**)\n" +
+      "`/highlow <amt>` — Higher/Lower (`1.8x`) or Same (**5x**)\n" +
+      "`/mines <amt> [bombs]` — 4x4 gem board with Cash Out\n" +
+      "`/lottery [amt]` — Daily UTC jackpot drawn at `00:00`",
   },
 ];
 
 const MOD_PAGES = [
   {
-    title: "🛡️ Moderation — Member Actions (1/3)",
-    description: "Manage troublemakers, mutes, bans, nicknames & roles (requires matching Discord permissions).",
-    fields: [
-      { name: "/kick @user [reason]", value: "Removes a member from the server and logs a case + DM notice." },
-      { name: "/ban @user [reason] [delete_days]", value: "Permanently bans a user and optionally wipes 0–7 days of messages." },
-      { name: "/softban @user [delete_days] [reason]", value: "Bans and immediately unbans to wipe recent spam without keeping them banned." },
-      { name: "/tempban @user <duration> [reason]", value: "Temporarily bans a user (`30m`, `2h`, `1d`, `1w`) and auto-unbans when expired." },
-      { name: "/unban <user_id> [reason]", value: "Unbans a user from the server using their Discord User ID." },
-      { name: "/timeout @user <duration> [reason]  •  /untimeout @user", value: "Mutes a member for `30s`–`28d` using Discord timeout, or removes an active mute." },
-      { name: "/nick @user [nickname]  •  /role <add|remove|toggle> @user @role", value: "Updates/resets nicknames or safely assigns/removes roles with hierarchy checks." },
-    ],
+    title: "🛡️ Moderation — Members (1/3)",
+    description:
+      "Run via **`/slash`**, **`-m <alias>`**, or **`@Turtle <alias>`**\n\n" +
+      "`/kick` · `-m vanish` — Kick a member\n" +
+      "`/ban` · `-m execute` — Permanent ban (`0–7d` wipe)\n" +
+      "`/softban` · `-m scrub` — Quick ban + unban wipe\n" +
+      "`/tempban` · `-m sentence` — Timed ban (`1h`, `1d`, `1w`)\n" +
+      "`/unban` · `-m revive` — Unban by User ID\n" +
+      "`/timeout` · `-m jail` — Mute member (`30s`–`28d`)\n" +
+      "`/untimeout` · `-m bail` — Unmute member\n" +
+      "`/nick` · `-m identity` — Set or reset nickname\n" +
+      "`/role` · `-m entitle` — Add / remove / toggle role",
   },
   {
-    title: "🛡️ Moderation — Warnings & Cases (2/3)",
-    description: "Track strikes, inspect user history, and configure automatic audit logs.",
-    fields: [
-      { name: "/warn @user <reason>", value: "Issues an official warning, saves it to the database, logs a case, and DMs the user." },
-      { name: "/warnings @user", value: "Lists all active warnings for a member along with each Warning ID (`#id`)." },
-      { name: "/delwarn <warning_id>  •  /clearwarns @user", value: "Deletes a single warning by `#id` or clears all active warnings for a user." },
-      { name: "/case <case_id>  •  /modlogs @user", value: "Looks up details for a specific Case ID or shows a member's full moderation history." },
-      { name: "/reason <case_id> <new_reason>", value: "Updates the reason text on an already-logged moderation case." },
-      { name: "/modlog [#channel]", value: "Sets (or clears) the channel where every moderation action is posted automatically." },
-    ],
+    title: "⚖️ Moderation — Warns & Logs (2/3)",
+    description:
+      "Run via **`/slash`**, **`-m <alias>`**, or **`@Turtle <alias>`**\n\n" +
+      "`/warn` · `-m strike` — Warn & DM a member\n" +
+      "`/warnings` · `-m crime` — View active strikes\n" +
+      "`/delwarn` · `-m waive` — Remove one strike by `#id`\n" +
+      "`/clearwarns` · `-m purify` — Clear all strikes\n" +
+      "`/case` · `-m verdict` — Inspect a Case `#id`\n" +
+      "`/modlogs` · `-m record` — View full case history\n" +
+      "`/reason` · `-m revise` — Edit a case reason\n" +
+      "`/modlog` · `-m archive` — Set audit log channel",
   },
   {
-    title: "🛡️ Moderation — Channel Controls (3/3)",
-    description: "Clean up spam and control chat access cleanly during raids or announcements.",
-    fields: [
-      { name: "/purge <amount> [@user]", value: "Bulk-deletes 1–100 recent messages (<14 days old), optionally filtered to one user." },
-      { name: "/slowmode <seconds> [#channel]", value: "Sets slowmode cooldown (`0` to `21600` seconds) in the target channel." },
-      { name: "/lock [#channel] [reason]", value: "Prevents `@everyone` from sending messages in the channel." },
-      { name: "/unlock [#channel]", value: "Restores `@everyone` message permissions in the channel." },
-    ],
+    title: "🧹 Moderation — Channels (3/3)",
+    description:
+      "Run via **`/slash`**, **`-m <alias>`**, or **`@Turtle <alias>`**\n\n" +
+      "`/purge` · `-m shred` — Bulk delete `1–100` messages\n" +
+      "`/slowmode` · `-m throttle` — Set cooldown (`0–21600s`)\n" +
+      "`/lock` · `-m lockdown` — Mute `@everyone` in channel\n" +
+      "`/unlock` · `-m reopen` — Restore `@everyone` chat",
   },
 ];
 
@@ -107,22 +106,10 @@ function buildSectionRows(ownerId: string, active: SectionKey | "mod" | "econ", 
   if (active === "mod") {
     const pageIdx = subPage ?? 0;
     const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:sec:${ownerId}:overview`)
-        .setLabel("◀ Overview")
-        .setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:mod:${ownerId}:0`)
-        .setLabel("Members (9)")
-        .setStyle(pageIdx === 0 ? ButtonStyle.Success : ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:mod:${ownerId}:1`)
-        .setLabel("Warns & Logs (8)")
-        .setStyle(pageIdx === 1 ? ButtonStyle.Success : ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:mod:${ownerId}:2`)
-        .setLabel("Channels (4)")
-        .setStyle(pageIdx === 2 ? ButtonStyle.Success : ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`core:tfctut:sec:${ownerId}:overview`).setLabel("◀ Home").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`core:tfctut:mod:${ownerId}:0`).setLabel("Members (9)").setStyle(pageIdx === 0 ? ButtonStyle.Success : ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`core:tfctut:mod:${ownerId}:1`).setLabel("Warns & Logs (8)").setStyle(pageIdx === 1 ? ButtonStyle.Success : ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`core:tfctut:mod:${ownerId}:2`).setLabel("Channels (4)").setStyle(pageIdx === 2 ? ButtonStyle.Success : ButtonStyle.Secondary),
     );
     return [row1, row2];
   }
@@ -130,28 +117,16 @@ function buildSectionRows(ownerId: string, active: SectionKey | "mod" | "econ", 
   if (active === "econ") {
     const pageIdx = subPage ?? 0;
     const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:sec:${ownerId}:overview`)
-        .setLabel("◀ Overview")
-        .setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:econ:${ownerId}:0`)
-        .setLabel("Wallet & Social (8)")
-        .setStyle(pageIdx === 0 ? ButtonStyle.Success : ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:econ:${ownerId}:1`)
-        .setLabel("Betting & Games (6)")
-        .setStyle(pageIdx === 1 ? ButtonStyle.Success : ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`core:tfctut:sec:${ownerId}:overview`).setLabel("◀ Home").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`core:tfctut:econ:${ownerId}:0`).setLabel("Wallet & Social (8)").setStyle(pageIdx === 0 ? ButtonStyle.Success : ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`core:tfctut:econ:${ownerId}:1`).setLabel("Betting (6)").setStyle(pageIdx === 1 ? ButtonStyle.Success : ButtonStyle.Secondary),
     );
     return [row1, row2];
   }
 
   if (active !== "overview") {
     const backRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:sec:${ownerId}:overview`)
-        .setLabel("◀ Back to Overview")
-        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`core:tfctut:sec:${ownerId}:overview`).setLabel("◀ Back").setStyle(ButtonStyle.Secondary),
     );
     return [row1, backRow];
   }
@@ -167,8 +142,7 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
       .setTitle(page.title)
       .setColor(0xef4444)
       .setDescription(page.description)
-      .addFields(...page.fields)
-      .setFooter({ text: "Switch Moderation tabs or jump to another section below" });
+      .setFooter({ text: "Example: -m execute @user spam  or  @Turtle vanish @user" });
     return { embed, components: buildSectionRows(ownerId, "mod", safePage) };
   }
 
@@ -179,7 +153,6 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
       .setTitle(page.title)
       .setColor(0xfacc15)
       .setDescription(page.description)
-      .addFields(...page.fields)
       .setFooter({ text: "Turtle FC's UwU Currency (TUC) • Max bet 250,000 TUC" });
     return { embed, components: buildSectionRows(ownerId, "econ", safePage) };
   }
@@ -189,30 +162,30 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
       .setTitle("🐢 Turtle FC (TFC) — Bot Guide")
       .setColor(0x22c55e)
       .setDescription(
-        "Welcome to **The Turtle**! Click any section button below to explore its commands:\n\n" +
-          "• **🛡️ Moderation** *(Live)* — Complete Dyno-inspired server moderation, warnings, tempbans, roles, locks & audit logs.\n" +
-          "• **🎵 Music** *(Live by Shiro)* — Voice channel audio playback (`/music play`, `/music stop`).\n" +
-          "• **🪙 Economy (TUC)** *(Live)* — OwO-style **TUC** currency, daily streaks, cookies, quests, coinflip, blackjack, slots, highlow, mines & lottery!\n" +
-          "• **⚽ FTBL** *(Coming Soon)* — Complete football section: player cards, packs, squads, duels & league play.\n" +
-          "• **🎮 Others** *(Coming Soon)* — Mini-games, community fun & utilities.",
+        "Pick a section below to jump straight into commands:\n\n" +
+          "🛡️ **Moderation** *(Live)* — 21 commands + `-m` / `@Bot` aliases\n" +
+          "🎵 **Music** *(Live by Shiro)* — Voice playback & lookups\n" +
+          "🪙 **Economy (TUC)** *(Live)* — OwO-style wallet, quests & 6 games\n" +
+          "⚽ **FTBL** *(Soon)* — Cards, packs, squads, duels & clubs\n" +
+          "🎮 **Others** *(Soon)* — Quick chat mini-games & tools",
       )
-      .setFooter({ text: "Click 🛡️ Moderation, 🎵 Music, or 🪙 Economy below to view commands" }),
+      .setFooter({ text: "Tap a button below • Moderation supports /cmd, -m alias, & @Turtle alias" }),
     music: new EmbedBuilder()
-      .setTitle("🎵 Music Section (By Shiro)")
+      .setTitle("🎵 Music (By Shiro)")
       .setColor(0x38bdf8)
-      .setDescription("Built by **Shiro** — stream audio files directly inside your Discord voice channel:")
-      .addFields(
-        { name: "/music play <file>", value: "Join your voice channel and play an uploaded MP3, WAV, OGG, FLAC, or M4A attachment." },
-        { name: "/music stop", value: "Stop playback and disconnect the bot from the voice channel." },
+      .setDescription(
+        "`/music play` — Stream an uploaded MP3/WAV/OGG/FLAC/M4A in VC\n" +
+          "`/music search` — Look up tracks & service links\n" +
+          "`/music stop` — Stop playback & leave VC",
       ),
     ftbl: new EmbedBuilder()
       .setTitle("⚽ FTBL Section")
       .setColor(0x22c55e)
-      .setDescription("A completely football-based section featuring card collecting, packs, Ultimate XI squads, live duels, and league tables — coming when enabled."),
+      .setDescription("Player cards, packs, Ultimate XI squads, 1v1–5v5 duels & Pro Clubs — opening soon!"),
     others: new EmbedBuilder()
-      .setTitle("🎮 Others — Mini-Games & Utilities")
+      .setTitle("🎮 Others — Mini-Games")
       .setColor(0xa855f7)
-      .setDescription("Fun chat mini-games (Trivia, Tic-Tac-Toe, RPS, Higher-or-Lower) and extra server utilities will appear here soon."),
+      .setDescription("Chat trivia, RPS, higher-or-lower & community extras — coming soon!"),
   };
 
   return { embed: embeds[viewKey], components: buildSectionRows(ownerId, viewKey) };
@@ -227,7 +200,7 @@ export const tfcCommand: SlashCommand = {
       .setName(this.name)
       .setDescription(this.description)
       .addSubcommand((sub) =>
-        sub.setName("tutorial").setDescription("Browse Moderation, Music, Economy, FTBL, and Others sections"),
+        sub.setName("tutorial").setDescription("Browse Moderation, Music, Economy, FTBL, and Others"),
       )
       .toJSON();
   },
@@ -241,7 +214,7 @@ export async function handleTfcTutorialButton(interaction: ButtonInteraction): P
   if (!interaction.customId.startsWith("core:tfctut:")) return false;
   const [, , kind, ownerId, arg] = interaction.customId.split(":");
   if (ownerId !== interaction.user.id) {
-    await interaction.reply({ content: "Run `/tfc tutorial` to open your own interactive guide!", ephemeral: true });
+    await interaction.reply({ content: "Run `/tfc tutorial` to open your own guide!", ephemeral: true });
     return true;
   }
 

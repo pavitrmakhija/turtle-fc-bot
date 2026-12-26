@@ -14,14 +14,15 @@ import {
   reasonCommand,
 } from "./channels-warnings.js";
 import { lockCommand, roleCommand, slowmodeCommand, unlockCommand } from "./channel-roles.js";
+import { handleModPrefixMessage } from "./prefix.js";
 import { nickCommand, timeoutCommand, untimeoutCommand } from "./timeout-nick.js";
 import { clearwarnsCommand, delwarnCommand, warnCommand, warningsCommand } from "./warnings.js";
 
-/** Complete Dyno-inspired server moderation commands with hierarchy checks & PostgreSQL audit logging. */
+/** Complete Dyno-inspired server moderation commands with -m / @mention aliases & audit logs. */
 export const moderationModule: BotModule = {
   id: "moderation",
   name: "🛡️ Moderation",
-  description: "Dyno-style kick, ban, softban, tempban, timeout, warn, purge, roles, slowmode, lock & audit logs",
+  description: "Slash + (-m / @TFC) aliases: kick/vanish, ban/execute, timeout/jail, purge/shred & audit logs",
   commands: [
     kickCommand,
     banCommand,
@@ -45,4 +46,7 @@ export const moderationModule: BotModule = {
     reasonCommand,
     modlogCommand,
   ],
+  async onMessage(message, ctx) {
+    await handleModPrefixMessage(message, ctx);
+  },
 };

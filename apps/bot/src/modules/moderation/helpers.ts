@@ -1,7 +1,10 @@
 import {
   EmbedBuilder,
+  type ChatInputCommandInteraction,
   type Guild,
   type GuildMember,
+  type GuildTextBasedChannel,
+  type Message,
   type PermissionResolvable,
   type TextBasedChannel,
   type User,
@@ -11,6 +14,45 @@ import type { BotContext } from "../../core/types.js";
 
 export const MAX_TIMEOUT_SECONDS = 28 * 24 * 60 * 60;
 export const MAX_TEMPBAN_SECONDS = 365 * 24 * 60 * 60;
+
+export interface ModInvocation {
+  guild: Guild;
+  channelId: string;
+  channel: GuildTextBasedChannel | null;
+  moderatorUser: User;
+  reply: (payload: { content?: string; embeds?: EmbedBuilder[]; ephemeral?: boolean }) => Promise<unknown>;
+}
+
+/** Wraps a slash command interaction into a uniform moderation invocation. */
+export function modInvFromInteraction(interaction: ChatInputCommandInteraction): ModInvocation | null {
+  if (!interaction.guild) return null;
+  const ch = interaction.channel?.isTextBased() && !interaction.channel.isDMBased() ? interaction.channel : null;
+  return {
+    guild: interaction.guild,
+    channelId: interaction.channelId,
+    channel: ch,
+    moderatorUser: interaction.user,
+    reply: (payload) => interaction.reply(payload),
+  };
+}
+
+/** Wraps a chat message (-m / @Bot) into a uniform moderation invocation. */
+export function modInvFromMessage(message: Message): ModInvocation | null {
+  if (!message.guild) return null;
+  const ch = message.channel.isTextBased() && !message.channel.isDMBased() ? message.channel : null;
+  return {
+    guild: message.guild,
+    channelId: message.channelId,
+    channel: ch,
+    moderatorUser: message.author,
+    reply: (payload) =>
+      message.reply({
+        ...(payload.content ? { content: payload.content } : {}),
+        ...(payload.embeds ? { embeds: payload.embeds } : {}),
+        allowedMentions: { repliedUser: false },
+      }),
+  };
+}
 
 /** Parses compact duration strings like `30s`, `10m`, `2h`, `7d`, `2w` into seconds. */
 export function parseDurationSeconds(input: string, maxSeconds = MAX_TIMEOUT_SECONDS): number | null {
@@ -22,8 +64,7 @@ export function parseDurationSeconds(input: string, maxSeconds = MAX_TIMEOUT_SEC
 
   const mult =
     unit === "s" ? 1 : unit === "m" ? 60 : unit === "h" ? 3600 : unit === "d" ? 86400 : 604800;
-  const seconds = amount * mult;
-  return Math.min(seconds, maxSeconds);
+  return Math.min(amount * mult, maxSeconds);
 }
 
 /** Formats duration in seconds back into a readable label. */
@@ -70,6 +111,48 @@ export function checkTargetHierarchy(
   }
 
   return null;
+}
+
+/** Resolves moderator, target, and bot GuildMembers while enforcing permissions & hierarchy. */
+export async function resolveMemberAction(
+  inv: ModInvocation,
+  targetUserId: string,
+  requiredPerm: PermissionResolvable,
+  permLabel: string,
+): Promise<{ ok: false } | { ok: true; moderator: GuildMember; target: GuildMember; bot: GuildMember }> {
+  const moderator =
+    inv.guild.members.cache.get(inv.moderatorUser.id) ??
+    (await inv.guild.members.fetch(inv.moderatorUser.id).catch(() => null));
+  const target =
+    inv.guild.members.cache.get(targetUserId) ??
+    (await inv.guild.members.fetch(targetUserId).catch(() => null));
+  const bot =
+    inv.guild.members.me ??
+    (await inv.guild.members.fetchMe().catch(() => null));
+
+  if (!moderator || !bot) {
+    await inv.reply({ content: "❌ Could not verify server permissions.", ephemeral: true });
+    return { ok: false };
+  }
+  if (!moderator.permissions.has(requiredPerm)) {
+    await inv.reply({ content: `❌ You need the **${permLabel}** permission to use this command.`, ephemeral: true });
+    return { ok: false };
+  }
+  const botErr = checkBotPermission(bot, requiredPerm, permLabel);
+  if (botErr) {
+    await inv.reply({ content: botErr, ephemeral: true });
+    return { ok: false };
+  }
+  if (!target) {
+    await inv.reply({ content: "❌ That user is not a member of this server.", ephemeral: true });
+    return { ok: false };
+  }
+  const err = checkTargetHierarchy(inv.guild, moderator, target, bot);
+  if (err) {
+    await inv.reply({ content: err, ephemeral: true });
+    return { ok: false };
+  }
+  return { ok: true, moderator, target, bot };
 }
 
 /** Sends an optional Dyno-style DM notice to the target user without failing if DMs are closed. */

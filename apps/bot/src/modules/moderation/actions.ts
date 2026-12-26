@@ -2,68 +2,158 @@ import {
   PermissionFlagsBits,
   SlashCommandBuilder,
   type ChatInputCommandInteraction,
-  type GuildMember,
-  type PermissionResolvable,
+  type User,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
+import { descWithAlias } from "./aliases.js";
 import {
   buildModActionEmbed,
   checkBotPermission,
-  checkTargetHierarchy,
   formatDuration,
   MAX_TEMPBAN_SECONDS,
+  modInvFromInteraction,
+  type ModInvocation,
   notifyUserDm,
   parseDurationSeconds,
   recordModCase,
+  resolveMemberAction,
 } from "./helpers.js";
 
-/** Resolves moderator, target, and bot GuildMembers while enforcing permissions & hierarchy. */
-export async function resolveMemberContext(
-  interaction: ChatInputCommandInteraction,
-  targetUserId: string,
-  requiredBotPerm: PermissionResolvable,
-  permLabel: string,
-): Promise<
-  | { ok: false }
-  | { ok: true; guild: NonNullable<ChatInputCommandInteraction["guild"]>; moderator: GuildMember; target: GuildMember; bot: GuildMember }
-> {
-  if (!interaction.guild) {
-    await interaction.reply({ content: "Moderation commands can only be used in a server.", ephemeral: true });
-    return { ok: false };
+/** Shared kick execution used by /kick and -m vanish/@Bot vanish. */
+export async function runKick(ctx: BotContext, inv: ModInvocation, user: User, reason?: string) {
+  const resolved = await resolveMemberAction(inv, user.id, PermissionFlagsBits.KickMembers, "Kick Members");
+  if (!resolved.ok) return;
+
+  await notifyUserDm(user, inv.guild.name, "You were Kicked", reason);
+  await resolved.target.kick(reason);
+  const caseId = await recordModCase(ctx, inv.guild, {
+    targetId: user.id,
+    targetTag: user.username,
+    moderatorId: inv.moderatorUser.id,
+    moderatorTag: inv.moderatorUser.username,
+    action: "KICK",
+    ...(reason ? { reason } : {}),
+  });
+  await inv.reply({ embeds: [buildModActionEmbed(caseId, "Member Kicked", `<@${user.id}>`, reason)] });
+}
+
+/** Shared ban execution used by /ban and -m execute/@Bot execute. */
+export async function runBan(ctx: BotContext, inv: ModInvocation, user: User, reason?: string, deleteDays = 0) {
+  const targetMember = await inv.guild.members.fetch(user.id).catch(() => null);
+  if (targetMember) {
+    const resolved = await resolveMemberAction(inv, user.id, PermissionFlagsBits.BanMembers, "Ban Members");
+    if (!resolved.ok) return;
+  } else {
+    const bot = inv.guild.members.me ?? (await inv.guild.members.fetchMe().catch(() => null));
+    const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.BanMembers, "Ban Members") : null;
+    if (botErr) {
+      await inv.reply({ content: botErr, ephemeral: true });
+      return;
+    }
   }
-  const moderator =
-    interaction.guild.members.cache.get(interaction.user.id) ??
-    (await interaction.guild.members.fetch(interaction.user.id).catch(() => null));
-  const target =
-    interaction.guild.members.cache.get(targetUserId) ??
-    (await interaction.guild.members.fetch(targetUserId).catch(() => null));
-  const bot =
-    interaction.guild.members.me ??
-    (await interaction.guild.members.fetchMe().catch(() => null));
-  if (!moderator || !bot) {
-    await interaction.reply({ content: "❌ Could not verify server permissions.", ephemeral: true });
-    return { ok: false };
+
+  await notifyUserDm(user, inv.guild.name, "You were Banned", reason);
+  await inv.guild.members.ban(user.id, {
+    deleteMessageSeconds: Math.min(7, Math.max(0, deleteDays)) * 86400,
+    ...(reason ? { reason } : {}),
+  });
+  const caseId = await recordModCase(ctx, inv.guild, {
+    targetId: user.id,
+    targetTag: user.username,
+    moderatorId: inv.moderatorUser.id,
+    moderatorTag: inv.moderatorUser.username,
+    action: "BAN",
+    ...(reason ? { reason } : {}),
+  });
+  await inv.reply({ embeds: [buildModActionEmbed(caseId, "User Banned", `${user.username} (\`${user.id}\`)`, reason)] });
+}
+
+/** Shared softban execution used by /softban and -m scrub/@Bot scrub. */
+export async function runSoftban(ctx: BotContext, inv: ModInvocation, user: User, deleteDays = 7, reason?: string) {
+  const safeDays = Math.min(7, Math.max(1, deleteDays));
+  const finalReason = reason?.trim() || `Softban (${safeDays}d message cleanup)`;
+  const resolved = await resolveMemberAction(inv, user.id, PermissionFlagsBits.BanMembers, "Ban Members");
+  if (!resolved.ok) return;
+
+  await notifyUserDm(user, inv.guild.name, "You were Softbanned", finalReason);
+  await inv.guild.members.ban(user.id, { deleteMessageSeconds: safeDays * 86400, reason: finalReason });
+  await inv.guild.members.unban(user.id, "Softban auto-unban");
+  const caseId = await recordModCase(ctx, inv.guild, {
+    targetId: user.id,
+    targetTag: user.username,
+    moderatorId: inv.moderatorUser.id,
+    moderatorTag: inv.moderatorUser.username,
+    action: "KICK",
+    reason: `[SOFTBAN] ${finalReason}`,
+  });
+  await inv.reply({ embeds: [buildModActionEmbed(caseId, `Member Softbanned (${safeDays}d wiped)`, `<@${user.id}>`, finalReason)] });
+}
+
+/** Shared tempban execution used by /tempban and -m sentence/@Bot sentence. */
+export async function runTempban(ctx: BotContext, inv: ModInvocation, user: User, rawDur: string, reason?: string) {
+  const durationSec = parseDurationSeconds(rawDur, MAX_TEMPBAN_SECONDS);
+  if (!durationSec) {
+    await inv.reply({ content: "❌ Invalid duration. Examples: `30m`, `2h`, `1d`, `1w`.", ephemeral: true });
+    return;
   }
-  const botErr = checkBotPermission(bot, requiredBotPerm, permLabel);
+
+  const targetMember = await inv.guild.members.fetch(user.id).catch(() => null);
+  if (targetMember) {
+    const resolved = await resolveMemberAction(inv, user.id, PermissionFlagsBits.BanMembers, "Ban Members");
+    if (!resolved.ok) return;
+  } else {
+    const bot = inv.guild.members.me ?? (await inv.guild.members.fetchMe().catch(() => null));
+    const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.BanMembers, "Ban Members") : null;
+    if (botErr) {
+      await inv.reply({ content: botErr, ephemeral: true });
+      return;
+    }
+  }
+
+  await notifyUserDm(user, inv.guild.name, "You were Temporarily Banned", reason, durationSec);
+  await inv.guild.members.ban(user.id, { ...(reason ? { reason } : {}) });
+  const caseId = await recordModCase(ctx, inv.guild, {
+    targetId: user.id,
+    targetTag: user.username,
+    moderatorId: inv.moderatorUser.id,
+    moderatorTag: inv.moderatorUser.username,
+    action: "BAN",
+    durationSec,
+    ...(reason ? { reason } : {}),
+  });
+  await inv.reply({
+    embeds: [buildModActionEmbed(caseId, `User Temp-Banned (${formatDuration(durationSec)})`, `${user.username} (\`${user.id}\`)`, reason)],
+  });
+}
+
+/** Shared unban execution used by /unban and -m revive/@Bot revive. */
+export async function runUnban(ctx: BotContext, inv: ModInvocation, userId: string, reason?: string) {
+  const bot = inv.guild.members.me ?? (await inv.guild.members.fetchMe().catch(() => null));
+  const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.BanMembers, "Ban Members") : null;
   if (botErr) {
-    await interaction.reply({ content: botErr, ephemeral: true });
-    return { ok: false };
+    await inv.reply({ content: botErr, ephemeral: true });
+    return;
   }
-  if (!target) {
-    await interaction.reply({ content: "❌ That user is not a member of this server.", ephemeral: true });
-    return { ok: false };
+
+  try {
+    const unbanned = await inv.guild.members.unban(userId.trim(), reason);
+    const caseId = await recordModCase(ctx, inv.guild, {
+      targetId: userId.trim(),
+      targetTag: unbanned?.username ?? userId.trim(),
+      moderatorId: inv.moderatorUser.id,
+      moderatorTag: inv.moderatorUser.username,
+      action: "UNBAN",
+      ...(reason ? { reason } : {}),
+    });
+    await inv.reply({ embeds: [buildModActionEmbed(caseId, "User Unbanned", `<@${userId.trim()}>`, reason)] });
+  } catch {
+    await inv.reply({ content: "❌ Could not unban that ID (check the ID or ban list).", ephemeral: true });
   }
-  const err = checkTargetHierarchy(interaction.guild, moderator, target, bot);
-  if (err) {
-    await interaction.reply({ content: err, ephemeral: true });
-    return { ok: false };
-  }
-  return { ok: true, guild: interaction.guild, moderator, target, bot };
 }
 
 export const kickCommand: SlashCommand = {
   name: "kick",
-  description: "Kick a member from the server",
+  description: descWithAlias("kick", "Kick a member from the server"),
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
@@ -75,28 +165,15 @@ export const kickCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const user = interaction.options.getUser("user", true);
-    const reason = interaction.options.getString("reason") ?? undefined;
-    const resolved = await resolveMemberContext(interaction, user.id, PermissionFlagsBits.KickMembers, "Kick Members");
-    if (!resolved.ok) return;
-
-    await notifyUserDm(user, resolved.guild.name, "You were Kicked", reason);
-    await resolved.target.kick(reason);
-    const caseId = await recordModCase(ctx, resolved.guild, {
-      targetId: user.id,
-      targetTag: user.username,
-      moderatorId: interaction.user.id,
-      moderatorTag: interaction.user.username,
-      action: "KICK",
-      ...(reason ? { reason } : {}),
-    });
-    await interaction.reply({ embeds: [buildModActionEmbed(caseId, "Member Kicked", `<@${user.id}>`, reason)] });
+    const inv = modInvFromInteraction(interaction);
+    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    await runKick(ctx, inv, interaction.options.getUser("user", true), interaction.options.getString("reason") ?? undefined);
   },
 };
 
 export const banCommand: SlashCommand = {
   name: "ban",
-  description: "Permanently ban a user from the server",
+  description: descWithAlias("ban", "Permanently ban a user"),
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
@@ -111,48 +188,21 @@ export const banCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    if (!interaction.guild) {
-      await interaction.reply({ content: "Moderation commands can only be used in a server.", ephemeral: true });
-      return;
-    }
-    const bot = await interaction.guild.members.fetchMe().catch(() => null);
-    if (!bot) return;
-    const botErr = checkBotPermission(bot, PermissionFlagsBits.BanMembers, "Ban Members");
-    if (botErr) {
-      await interaction.reply({ content: botErr, ephemeral: true });
-      return;
-    }
-
-    const user = interaction.options.getUser("user", true);
-    const reason = interaction.options.getString("reason") ?? undefined;
-    const deleteDays = interaction.options.getInteger("delete_days") ?? 0;
-
-    const targetMember = await interaction.guild.members.fetch(user.id).catch(() => null);
-    if (targetMember) {
-      const resolved = await resolveMemberContext(interaction, user.id, PermissionFlagsBits.BanMembers, "Ban Members");
-      if (!resolved.ok) return;
-    }
-
-    await notifyUserDm(user, interaction.guild.name, "You were Banned", reason);
-    await interaction.guild.members.ban(user.id, {
-      deleteMessageSeconds: deleteDays * 86400,
-      ...(reason ? { reason } : {}),
-    });
-    const caseId = await recordModCase(ctx, interaction.guild, {
-      targetId: user.id,
-      targetTag: user.username,
-      moderatorId: interaction.user.id,
-      moderatorTag: interaction.user.username,
-      action: "BAN",
-      ...(reason ? { reason } : {}),
-    });
-    await interaction.reply({ embeds: [buildModActionEmbed(caseId, "User Banned", `${user.username} (\`${user.id}\`)`, reason)] });
+    const inv = modInvFromInteraction(interaction);
+    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    await runBan(
+      ctx,
+      inv,
+      interaction.options.getUser("user", true),
+      interaction.options.getString("reason") ?? undefined,
+      interaction.options.getInteger("delete_days") ?? 0,
+    );
   },
 };
 
 export const softbanCommand: SlashCommand = {
   name: "softban",
-  description: "Ban and immediately unban to clear a user's recent messages",
+  description: descWithAlias("softban", "Ban & unban to wipe recent messages"),
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
@@ -167,30 +217,21 @@ export const softbanCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const user = interaction.options.getUser("user", true);
-    const deleteDays = interaction.options.getInteger("delete_days") ?? 7;
-    const reason = interaction.options.getString("reason") ?? `Softban (${deleteDays}d message cleanup)`;
-    const resolved = await resolveMemberContext(interaction, user.id, PermissionFlagsBits.BanMembers, "Ban Members");
-    if (!resolved.ok) return;
-
-    await notifyUserDm(user, resolved.guild.name, "You were Softbanned", reason);
-    await resolved.guild.members.ban(user.id, { deleteMessageSeconds: deleteDays * 86400, reason });
-    await resolved.guild.members.unban(user.id, "Softban auto-unban");
-    const caseId = await recordModCase(ctx, resolved.guild, {
-      targetId: user.id,
-      targetTag: user.username,
-      moderatorId: interaction.user.id,
-      moderatorTag: interaction.user.username,
-      action: "KICK",
-      reason: `[SOFTBAN] ${reason}`,
-    });
-    await interaction.reply({ embeds: [buildModActionEmbed(caseId, `Member Softbanned (${deleteDays}d wiped)`, `<@${user.id}>`, reason)] });
+    const inv = modInvFromInteraction(interaction);
+    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    await runSoftban(
+      ctx,
+      inv,
+      interaction.options.getUser("user", true),
+      interaction.options.getInteger("delete_days") ?? 7,
+      interaction.options.getString("reason") ?? undefined,
+    );
   },
 };
 
 export const tempbanCommand: SlashCommand = {
   name: "tempban",
-  description: "Temporarily ban a user (e.g. 1h, 1d, 7d) with auto-unban",
+  description: descWithAlias("tempban", "Temporarily ban with auto-unban"),
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
@@ -203,52 +244,21 @@ export const tempbanCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    if (!interaction.guild) {
-      await interaction.reply({ content: "Moderation commands can only be used in a server.", ephemeral: true });
-      return;
-    }
-    const user = interaction.options.getUser("user", true);
-    const rawDur = interaction.options.getString("duration", true);
-    const reason = interaction.options.getString("reason") ?? undefined;
-    const durationSec = parseDurationSeconds(rawDur, MAX_TEMPBAN_SECONDS);
-    if (!durationSec) {
-      await interaction.reply({ content: "❌ Invalid duration. Examples: `30m`, `2h`, `1d`, `1w`.", ephemeral: true });
-      return;
-    }
-
-    const targetMember = await interaction.guild.members.fetch(user.id).catch(() => null);
-    if (targetMember) {
-      const resolved = await resolveMemberContext(interaction, user.id, PermissionFlagsBits.BanMembers, "Ban Members");
-      if (!resolved.ok) return;
-    } else {
-      const bot = await interaction.guild.members.fetchMe().catch(() => null);
-      const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.BanMembers, "Ban Members") : null;
-      if (botErr) {
-        await interaction.reply({ content: botErr, ephemeral: true });
-        return;
-      }
-    }
-
-    await notifyUserDm(user, interaction.guild.name, "You were Temporarily Banned", reason, durationSec);
-    await interaction.guild.members.ban(user.id, { ...(reason ? { reason } : {}) });
-    const caseId = await recordModCase(ctx, interaction.guild, {
-      targetId: user.id,
-      targetTag: user.username,
-      moderatorId: interaction.user.id,
-      moderatorTag: interaction.user.username,
-      action: "BAN",
-      durationSec,
-      ...(reason ? { reason } : {}),
-    });
-    await interaction.reply({
-      embeds: [buildModActionEmbed(caseId, `User Temp-Banned (${formatDuration(durationSec)})`, `${user.username} (\`${user.id}\`)`, reason)],
-    });
+    const inv = modInvFromInteraction(interaction);
+    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    await runTempban(
+      ctx,
+      inv,
+      interaction.options.getUser("user", true),
+      interaction.options.getString("duration", true),
+      interaction.options.getString("reason") ?? undefined,
+    );
   },
 };
 
 export const unbanCommand: SlashCommand = {
   name: "unban",
-  description: "Unban a user by Discord ID",
+  description: descWithAlias("unban", "Unban a user by Discord ID"),
   moduleId: "moderation",
   toJSON() {
     return new SlashCommandBuilder()
@@ -260,32 +270,8 @@ export const unbanCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    if (!interaction.guild) {
-      await interaction.reply({ content: "Moderation commands can only be used in a server.", ephemeral: true });
-      return;
-    }
-    const bot = await interaction.guild.members.fetchMe().catch(() => null);
-    const botErr = bot ? checkBotPermission(bot, PermissionFlagsBits.BanMembers, "Ban Members") : null;
-    if (botErr) {
-      await interaction.reply({ content: botErr, ephemeral: true });
-      return;
-    }
-
-    const userId = interaction.options.getString("user_id", true).trim();
-    const reason = interaction.options.getString("reason") ?? undefined;
-    try {
-      const unbanned = await interaction.guild.members.unban(userId, reason);
-      const caseId = await recordModCase(ctx, interaction.guild, {
-        targetId: userId,
-        targetTag: unbanned?.username ?? userId,
-        moderatorId: interaction.user.id,
-        moderatorTag: interaction.user.username,
-        action: "UNBAN",
-        ...(reason ? { reason } : {}),
-      });
-      await interaction.reply({ embeds: [buildModActionEmbed(caseId, "User Unbanned", `<@${userId}>`, reason)] });
-    } catch {
-      await interaction.reply({ content: "❌ Could not unban that ID (check the ID or ban list).", ephemeral: true });
-    }
+    const inv = modInvFromInteraction(interaction);
+    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    await runUnban(ctx, inv, interaction.options.getString("user_id", true), interaction.options.getString("reason") ?? undefined);
   },
 };

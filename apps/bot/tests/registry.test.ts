@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildModuleRegistry } from "../src/registry.js";
 import { renderTfcTutorialView, tfcCommand } from "../src/modules/core/tutorial.js";
+import { MOD_ALIAS_TABLE, parseModPrefixInvocation } from "../src/modules/moderation/aliases.js";
 import {
   formatDuration,
   MAX_TEMPBAN_SECONDS,
@@ -61,9 +62,9 @@ test("/tfc tutorial renders 5-section overview and clickable Moderation command 
   const modPage0 = renderTfcTutorialView("u1", "mod", 0);
   const modPage1 = renderTfcTutorialView("u1", "mod", 1);
   const modPage2 = renderTfcTutorialView("u1", "mod", 2);
-  assert.ok(modPage0.embed.data.fields!.some((f) => f.name.includes("/softban")));
-  assert.ok(modPage1.embed.data.fields!.some((f) => f.name.includes("/delwarn")));
-  assert.ok(modPage2.embed.data.fields!.some((f) => f.name.includes("/slowmode")));
+  assert.ok((modPage0.embed.data.description ?? "").includes("-m vanish"));
+  assert.ok((modPage1.embed.data.description ?? "").includes("-m strike"));
+  assert.ok((modPage2.embed.data.description ?? "").includes("-m shred"));
 
   // Every tutorial view must have strictly unique component custom_ids (Discord rejects duplicates).
   for (const [key, page] of [
@@ -86,8 +87,22 @@ test("/tfc tutorial renders 5-section overview and clickable Moderation command 
 
   const econ0 = renderTfcTutorialView("u1", "econ", 0);
   const econ1 = renderTfcTutorialView("u1", "econ", 1);
-  assert.ok(econ0.embed.data.fields!.some((f) => f.name.includes("/cash")));
-  assert.ok(econ1.embed.data.fields!.some((f) => f.name.includes("/bj")));
+  assert.ok((econ0.embed.data.description ?? "").includes("/cash"));
+  assert.ok((econ1.embed.data.description ?? "").includes("/bj"));
+
+  // All 21 themed aliases parse cleanly with -m or @Bot mention, while slash commands stay OG-only.
+  assert.equal(MOD_ALIAS_TABLE.length, 21);
+  const registry = buildModuleRegistry();
+  const slashMod = registry.getCommandJSON().filter((c) =>
+    MOD_ALIAS_TABLE.some((m) => m.og === c.name),
+  );
+  assert.equal(slashMod.length, 21);
+  assert.ok(slashMod.every((c) => c.description.includes("Alias:")));
+  assert.equal(parseModPrefixInvocation("-m execute <@123> spam", "999")?.meta.og, "ban");
+  assert.equal(parseModPrefixInvocation("<@999> vanish <@123>", "999")?.meta.og, "kick");
+  assert.equal(parseModPrefixInvocation("<@!999> -m jail <@123> 10m", "999")?.meta.og, "timeout");
+  assert.equal(parseModPrefixInvocation("-m shred 20", "999")?.meta.og, "purge");
+  assert.equal(parseModPrefixInvocation("-m unknown @u", "999"), null);
 });
 
 test("moderation duration parser parses seconds, minutes, hours, days, and weeks safely", () => {
