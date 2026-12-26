@@ -109,8 +109,14 @@ class GuildMusicManager {
       guildId: voiceChannel.guild.id,
       adapterCreator: voiceChannel.guild.voiceAdapterCreator,
       selfDeaf: true,
+      debug: true,
     });
     const player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Pause } });
+    connection.on("debug", (msg) => {
+      if (!/heartbeat|keepalive/i.test(msg)) console.log("[music:vc-debug]", msg);
+    });
+    connection.on("stateChange", (o, n) => console.log("[music:vc-state]", o.status, "->", n.status));
+    player.on("stateChange", (o, n) => console.log("[music:player-state]", o.status, "->", n.status));
 
     const session: GuildMusicSession = {
       guildId: voiceChannel.guild.id,

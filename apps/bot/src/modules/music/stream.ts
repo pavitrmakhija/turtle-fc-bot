@@ -18,14 +18,12 @@ async function fetchRangeChunk(
   start: number,
   end: number,
   signal: AbortSignal,
+  userAgent?: string,
 ): Promise<{ data: Uint8Array; totalBytes: number | null; status: number } | null> {
-  const res = await fetch(url, {
-    headers: {
-      Range: `bytes=${start}-${end}`,
-      "User-Agent": IOS_UA,
-    },
-    signal,
-  }).catch(() => null);
+  const headers: Record<string, string> = { Range: `bytes=${start}-${end}` };
+  if (userAgent) headers["User-Agent"] = userAgent;
+
+  const res = await fetch(url, { headers, signal }).catch(() => null);
 
   if (!res || (res.status !== 200 && res.status !== 206)) {
     if (!signal.aborted) {
@@ -52,9 +50,13 @@ async function fetchRangeChunk(
  * Streams a YouTube/HTTPS audio resource using backpressure-driven HTTP Range requests.
  * Avoids FFmpeg's direct `403 Forbidden` rejection on `googlevideo.com` IOS URLs.
  */
-export async function createRangeHttpStream(url: string, knownTotalBytes?: number): Promise<Readable | null> {
+export async function createRangeHttpStream(
+  url: string,
+  knownTotalBytes?: number,
+  userAgent?: string,
+): Promise<Readable | null> {
   const controller = new AbortController();
-  const first = await fetchRangeChunk(url, 0, CHUNK_BYTES - 1, controller.signal);
+  const first = await fetchRangeChunk(url, 0, CHUNK_BYTES - 1, controller.signal, userAgent);
   if (!first || first.data.byteLength === 0) {
     controller.abort();
     return null;
@@ -82,7 +84,7 @@ export async function createRangeHttpStream(url: string, knownTotalBytes?: numbe
 
       reading = true;
       const end = total !== null ? Math.min(total - 1, offset + CHUNK_BYTES - 1) : offset + CHUNK_BYTES - 1;
-      void fetchRangeChunk(url, offset, end, controller.signal).then((chunk) => {
+      void fetchRangeChunk(url, offset, end, controller.signal, userAgent).then((chunk) => {
         reading = false;
         if (controller.signal.aborted) return;
         if (!chunk || chunk.data.byteLength === 0) {
@@ -106,36 +108,56 @@ export async function createRangeHttpStream(url: string, knownTotalBytes?: numbe
   });
 }
 
-/** Resolves a verified audio input source (Range stream for YouTube, direct URL/fallback otherwise). */
+async function openDirectHttpStream(url: string, label: string): Promise<AudioInputSource | null> {
+  const controller = new AbortController();
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok || !res.body) {
+      console.warn("[music:http-fail]", label, res.status);
+      return null;
+    }
+    const stream = Readable.fromWeb(res.body as never);
+    stream.on("close", () => controller.abort());
+    return { kind: "stream", stream, label };
+  } catch (err) {
+    console.warn("[music:http-err]", label, (err as Error).message);
+    return null;
+  }
+}
+
+/** Resolves a verified audio input source (YouTube ANDROID_VR/IOS Range, or Node-piped HTTPS stream). */
 export async function resolveTrackInput(track: MusicTrack): Promise<AudioInputSource | null> {
   if (track.streamUrl) {
-    return { kind: "url", url: track.streamUrl, label: track.source };
+    if (track.isLocal) return { kind: "url", url: track.streamUrl, label: track.source };
+    return openDirectHttpStream(track.streamUrl, track.source);
   }
 
   if (track.youtubeId) {
-    try {
-      const yt = await getYoutube();
-      const info = await yt.getBasicInfo(track.youtubeId, { client: "IOS" });
-      const fmt = info.chooseFormat({ type: "audio", quality: "best" });
-      if (fmt?.url) {
-        const stream = await createRangeHttpStream(fmt.url, Number(fmt.content_length) || undefined);
-        if (stream) {
-          return { kind: "stream", stream, label: "YouTube-IOS-Range" };
+    const yt = await getYoutube();
+    for (const [client, ua] of [["ANDROID_VR", undefined], ["IOS", IOS_UA]] as const) {
+      try {
+        const info = await yt.getBasicInfo(track.youtubeId, { client });
+        const fmt = info.chooseFormat({ type: "audio", quality: "best" });
+        if (fmt?.url) {
+          const stream = await createRangeHttpStream(fmt.url, Number(fmt.content_length) || undefined, ua);
+          if (stream) return { kind: "stream", stream, label: `YouTube-${client}-Range` };
         }
+      } catch (err) {
+        console.warn(`[music:yt-${client}-err]`, track.youtubeId, (err as Error).message);
       }
-    } catch (err) {
-      console.warn("[music:yt-error]", track.youtubeId, (err as Error).message);
     }
 
     const cleanQ = `${track.title.replace(/\(.*?\)|\[.*?\]/g, "").trim()} ${track.artist}`.trim();
     console.warn("[music:yt-fallback] Trying Audius/Saavn for:", cleanQ);
     const audius = await searchAudiusTracks(cleanQ, 1, track.requestedById, track.requestedByTag);
     if (audius[0]?.streamUrl) {
-      return { kind: "url", url: audius[0].streamUrl, label: "Audius-Fallback" };
+      const opened = await openDirectHttpStream(audius[0].streamUrl, "Audius-Fallback");
+      if (opened) return opened;
     }
     const saavn = await searchSaavnTracks(cleanQ, 1, track.requestedById, track.requestedByTag, 0);
     if (saavn[0]?.streamUrl) {
-      return { kind: "url", url: saavn[0].streamUrl, label: "Saavn-Fallback" };
+      const opened = await openDirectHttpStream(saavn[0].streamUrl, "Saavn-Fallback");
+      if (opened) return opened;
     }
   }
 
@@ -193,13 +215,19 @@ export function spawnFfmpegAudio(
   session.ffmpegProc = ffmpeg;
 
   let stderrTail = "";
+  let loggedFormat = false;
   ffmpeg.stderr?.on("data", (chunk: Buffer) => {
-    stderrTail = (stderrTail + chunk.toString()).slice(-400);
+    const text = chunk.toString();
+    if (!loggedFormat && text.includes("Stream #0:0")) {
+      loggedFormat = true;
+      console.log("[music:ffmpeg-stream]", track.title, "| source=", input.label);
+    }
+    stderrTail = (stderrTail + text).slice(-400);
   });
   ffmpeg.on("error", (err) => console.error("[music:ffmpeg-spawn]", err.message));
   ffmpeg.on("close", (code, sig) => {
-    if (code && code !== 0 && sig !== "SIGKILL") {
-      console.error("[music:ffmpeg-exit]", { title: track.title, code, source: input.label, stderr: stderrTail.trim() });
+    if ((code && code !== 0 && sig !== "SIGKILL") || (!loggedFormat && sig !== "SIGKILL")) {
+      console.error("[music:ffmpeg-exit]", { title: track.title, code, loggedFormat, source: input.label, stderr: stderrTail.trim() });
     }
   });
 

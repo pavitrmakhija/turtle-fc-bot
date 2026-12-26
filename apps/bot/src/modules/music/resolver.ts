@@ -235,7 +235,13 @@ export async function searchMusicTracks(
   }
 
   let effectiveQuery = query;
-  if (/^https?:\/\/open\.spotify\.com\/(track|album|playlist)\//i.test(query)) {
+  const deezerMatch = /^https?:\/\/(?:www\.)?deezer\.com\/(?:[a-z]{2}\/)?track\/(\d+)/i.exec(query);
+  if (deezerMatch?.[1]) {
+    const dz = await fetch(`https://api.deezer.com/track/${deezerMatch[1]}`, { signal: AbortSignal.timeout(5000) }).catch(() => null);
+    const data = dz?.ok ? ((await dz.json()) as { title?: string; artist?: { name?: string } }) : null;
+    if (!data?.title) return [];
+    effectiveQuery = `${data.title} ${data.artist?.name ?? ""}`.trim();
+  } else if (/^https?:\/\/open\.spotify\.com\/(track|album|playlist)\//i.test(query)) {
     const sp = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(5000) }).catch(() => null);
     const data = sp?.ok ? ((await sp.json()) as { title?: string }) : null;
     if (!data?.title) return [];
