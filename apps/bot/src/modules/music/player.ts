@@ -1,5 +1,3 @@
-import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import {
   AudioPlayerStatus,
   createAudioPlayer,
@@ -18,9 +16,8 @@ import {
   type TextBasedChannel,
   type VoiceBasedChannel,
 } from "discord.js";
-import { resolvePlayableStreamUrl } from "./resolver.js";
+import { resolveTrackInput, spawnFfmpegAudio, stopSessionStreams } from "./stream.js";
 import {
-  buildFfmpegFilterChain,
   buildProgressBar,
   defaultFilters,
   formatDurationClock,
@@ -28,25 +25,6 @@ import {
   listActiveFilters,
   type MusicTrack,
 } from "./types.js";
-
-const require = createRequire(import.meta.url);
-
-function resolveFfmpegPath(): string {
-  try {
-    const staticBin = require("ffmpeg-static") as string | null;
-    if (staticBin) return staticBin;
-  } catch {
-    // Fallback to system ffmpeg on PATH
-  }
-  return "ffmpeg";
-}
-
-function killFfmpeg(session: GuildMusicSession): void {
-  if (session.ffmpegProc && !session.ffmpegProc.killed) {
-    session.ffmpegProc.kill("SIGKILL");
-  }
-  session.ffmpegProc = null;
-}
 
 /** Computes accurate elapsed playback seconds accounting for pauses & seeks. */
 export function getElapsedSeconds(session: GuildMusicSession): number {
@@ -152,13 +130,22 @@ class GuildMusicManager {
       totalPausedMs: 0,
       seekOffsetSec: 0,
       ffmpegProc: null,
+      inputStream: null,
       resource: null,
       idleTimer: null,
     };
-    this.sessions.set(voiceChannel.guild.id, session);
 
-    await entersState(connection, VoiceConnectionStatus.Ready, 15_000);
+    connection.on("error", (err) => console.error("[music:voice-error]", err.message));
+    try {
+      await entersState(connection, VoiceConnectionStatus.Ready, 15_000);
+    } catch (err) {
+      connection.destroy();
+      throw new Error(`Could not connect to voice channel: ${(err as Error).message}`);
+    }
+
+    this.sessions.set(voiceChannel.guild.id, session);
     connection.subscribe(player);
+    console.log("[music:voice] Connected to VC:", voiceChannel.id, "guild:", voiceChannel.guild.id);
 
     connection.on(VoiceConnectionStatus.Destroyed, () => this.cleanup(session.guildId));
     connection.on(VoiceConnectionStatus.Disconnected, async () => {
@@ -189,7 +176,7 @@ class GuildMusicManager {
       clearTimeout(session.idleTimer);
       session.idleTimer = null;
     }
-    killFfmpeg(session);
+    stopSessionStreams(session);
 
     session.current = track;
     session.paused = false;
@@ -198,8 +185,8 @@ class GuildMusicManager {
     session.totalPausedMs = 0;
     session.seekOffsetSec = Math.max(0, seekSec);
 
-    const streamUrl = await resolvePlayableStreamUrl(track);
-    if (!streamUrl) {
+    const input = await resolveTrackInput(track);
+    if (!input) {
       if (session.textChannel && session.textChannel.isSendable()) {
         await session.textChannel.send(`⚠️ Could not extract audio for **${track.title}** — skipping.`).catch(() => undefined);
       }
@@ -207,22 +194,10 @@ class GuildMusicManager {
       return;
     }
 
-    const args: string[] = [];
-    if (!track.isLocal && /^https?:\/\//i.test(streamUrl)) {
-      args.push("-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5");
-    }
-    if (seekSec > 0) args.push("-ss", String(Math.floor(seekSec)));
-    args.push("-i", streamUrl, "-vn");
+    const ffmpeg = spawnFfmpegAudio(session, track, input, seekSec);
+    if (!ffmpeg.stdout) return;
 
-    const af = buildFfmpegFilterChain(session.filters);
-    if (af) args.push("-af", af);
-    args.push("-f", "s16le", "-ar", "48000", "-ac", "2", "pipe:1");
-
-    const ffmpeg = spawn(resolveFfmpegPath(), args, { stdio: ["ignore", "pipe", "pipe"] });
-    session.ffmpegProc = ffmpeg;
-    ffmpeg.stderr.on("data", () => undefined);
-    ffmpeg.on("error", (err) => console.error("[music:ffmpeg]", err.message));
-
+    console.log("[music:play]", track.title, "| source=", input.label, "| guild=", session.guildId);
     const resource = createAudioResource(ffmpeg.stdout, {
       inputType: StreamType.Raw,
       inlineVolume: true,
@@ -237,7 +212,7 @@ class GuildMusicManager {
   }
 
   private async onTrackFinish(session: GuildMusicSession): Promise<void> {
-    killFfmpeg(session);
+    stopSessionStreams(session);
     const finished = session.current;
     if (!finished) return;
 
@@ -288,7 +263,7 @@ class GuildMusicManager {
     const s = this.sessions.get(guildId);
     if (!s) return;
     if (s.idleTimer) clearTimeout(s.idleTimer);
-    killFfmpeg(s);
+    stopSessionStreams(s);
     s.player.stop(true);
     this.sessions.delete(guildId);
   }

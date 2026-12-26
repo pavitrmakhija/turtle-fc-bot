@@ -44,6 +44,7 @@ export interface GuildMusicSession {
   totalPausedMs: number;
   seekOffsetSec: number;
   ffmpegProc: ChildProcess | null;
+  inputStream: { destroy(): void } | null;
   resource: AudioResource | null;
   idleTimer: NodeJS.Timeout | null;
 }

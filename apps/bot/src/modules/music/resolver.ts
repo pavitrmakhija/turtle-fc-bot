@@ -4,7 +4,8 @@ import type { MusicTrack } from "./types.js";
 let ytClientPromise: Promise<Innertube> | null = null;
 let cachedAudiusHost: string | null = null;
 
-function getYoutube(): Promise<Innertube> {
+/** Returns the singleton YouTube client for search and stream resolution. */
+export function getYoutube(): Promise<Innertube> {
   if (!ytClientPromise) {
     ytClientPromise = Innertube.create({ cache: new UniversalCache(false) }).catch((err) => {
       ytClientPromise = null;
@@ -41,7 +42,7 @@ function extractYoutubeVideoId(url: string): string | null {
 }
 
 /** Searches Saavn tracks, keeping popularity counts to skip low-play covers when searching official tracks. */
-async function searchSaavnTracks(
+export async function searchSaavnTracks(
   query: string,
   limit: number,
   userId: string,
@@ -128,7 +129,7 @@ async function searchYoutubeTracks(
   }
 }
 
-async function searchAudiusTracks(
+export async function searchAudiusTracks(
   query: string,
   limit: number,
   userId: string,
@@ -216,13 +217,12 @@ export async function searchMusicTracks(
     try {
       const yt = await getYoutube();
       const info = await yt.getBasicInfo(directYtId, { client: "IOS" });
-      const fmt = info.chooseFormat({ type: "audio", quality: "best" });
       return [{
         title: info.basic_info.title ?? "YouTube Audio",
         artist: info.basic_info.author ?? "YouTube",
         durationSec: Number(info.basic_info.duration) || 0,
         source: "YouTube",
-        streamUrl: fmt?.url ?? "",
+        streamUrl: "",
         youtubeId: directYtId,
         webUrl: `https://www.youtube.com/watch?v=${directYtId}`,
         ...(info.basic_info.thumbnail?.[0]?.url ? { artworkUrl: info.basic_info.thumbnail[0].url } : {}),

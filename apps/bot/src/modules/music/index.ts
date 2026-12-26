@@ -34,6 +34,7 @@ export const musicModule: BotModule = {
     if (!message.guild || message.author.bot) return;
     const parsed = parseMusicPrefixCommand(message.content);
     if (!parsed) return;
+    console.log("[music:cmd]", message.guild.id, message.author.username, `t!${parsed.cmd}`, parsed.args);
 
     if (await handlePlaybackCommand(parsed.cmd, parsed.args, message)) return;
     await handleExtrasCommand(parsed.cmd, parsed.args, message);
