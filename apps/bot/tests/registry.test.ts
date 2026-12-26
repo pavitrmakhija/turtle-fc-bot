@@ -8,10 +8,10 @@ import {
   parseDurationSeconds,
 } from "../src/modules/moderation/helpers.js";
 
-test("buildModuleRegistry exposes core, moderation, and economy while keeping legacy modes hidden", () => {
+test("buildModuleRegistry exposes core, moderation, music, and economy while keeping legacy modes hidden", () => {
   const registry = buildModuleRegistry();
   const moduleIds = registry.getModules().map((m) => m.id);
-  assert.deepEqual(moduleIds, ["core", "moderation", "economy"]);
+  assert.deepEqual(moduleIds, ["core", "moderation", "music", "economy"]);
 
   const modMod = registry.getModules().find((m) => m.id === "moderation")!;
   assert.equal(modMod.name, "🛡️ Moderation");
@@ -23,6 +23,7 @@ test("buildModuleRegistry exposes core, moderation, and economy while keeping le
   assert.ok(names.has("tfc"));
   assert.ok(names.has("help"));
   assert.ok(names.has("ping"));
+  assert.ok(names.has("music"));
 
   for (const modCmd of [
     "kick", "ban", "softban", "tempban", "unban", "timeout", "untimeout", "nick", "role",

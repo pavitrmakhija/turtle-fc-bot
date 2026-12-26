@@ -44,7 +44,7 @@ const helpCommand: SlashCommand = {
 
 const pingCommand: SlashCommand = {
   name: "ping",
-  description: "Check bot WebSocket latency",
+  description: "Check bot WebSocket and REST latency",
   moduleId: "core",
   toJSON() {
     return new SlashCommandBuilder()

@@ -2,16 +2,16 @@ import dns from "node:dns";
 import net from "node:net";
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import { createPrismaClient } from "@turtle/database";
-
-// Prefer IPv4 and disable Happy Eyeballs in Docker/WSL2 to prevent IPv6 stalls.
-dns.setDefaultResultOrder("ipv4first");
-net.setDefaultAutoSelectFamily(false);
 import { loadEnv } from "./core/env.js";
 import { createStore } from "./core/store.js";
 import type { BotContext } from "./core/types.js";
 import { startLotterySweeper } from "./modules/economy/lottery.js";
 import { startTempBanSweeper } from "./modules/moderation/tempban-sweeper.js";
 import { buildModuleRegistry } from "./registry.js";
+
+// Prefer IPv4 and disable Happy Eyeballs in Docker/WSL2 to prevent IPv6 stalls.
+dns.setDefaultResultOrder("ipv4first");
+net.setDefaultAutoSelectFamily(false);
 
 async function main() {
   const env = loadEnv();
@@ -22,6 +22,7 @@ async function main() {
   const client = new Client({
     intents: [
       GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildVoiceStates,
     ],
   });
 

@@ -86,7 +86,7 @@ function buildSectionRows(ownerId: string, active: SectionKey | "mod" | "econ", 
       .setCustomId(`core:tfctut:sec:${ownerId}:music`)
       .setLabel("Music")
       .setEmoji("🎵")
-      .setStyle(active === "music" ? ButtonStyle.Success : ButtonStyle.Secondary),
+      .setStyle(active === "music" ? ButtonStyle.Success : ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId(`core:tfctut:top:${ownerId}:econ`)
       .setLabel("Economy")
@@ -191,16 +191,20 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
       .setDescription(
         "Welcome to **The Turtle**! Click any section button below to explore its commands:\n\n" +
           "• **🛡️ Moderation** *(Live)* — Complete Dyno-inspired server moderation, warnings, tempbans, roles, locks & audit logs.\n" +
-          "• **🎵 Music** *(In Development by Shiro)* — Voice playback, queues & playlists.\n" +
+          "• **🎵 Music** *(Live by Shiro)* — Voice channel audio playback (`/music play`, `/music stop`).\n" +
           "• **🪙 Economy (TUC)** *(Live)* — OwO-style **TUC** currency, daily streaks, cookies, quests, coinflip, blackjack, slots, highlow, mines & lottery!\n" +
           "• **⚽ FTBL** *(Coming Soon)* — Complete football section: player cards, packs, squads, duels & league play.\n" +
           "• **🎮 Others** *(Coming Soon)* — Mini-games, community fun & utilities.",
       )
-      .setFooter({ text: "Click 🛡️ Moderation or 🪙 Economy below to browse live commands" }),
+      .setFooter({ text: "Click 🛡️ Moderation, 🎵 Music, or 🪙 Economy below to view commands" }),
     music: new EmbedBuilder()
-      .setTitle("🎵 Music Section")
+      .setTitle("🎵 Music Section (By Shiro)")
       .setColor(0x38bdf8)
-      .setDescription("Currently being built by **Shiro** — voice channel playback, track queues, skip/pause/loop & playlists will appear here soon!"),
+      .setDescription("Built by **Shiro** — stream audio files directly inside your Discord voice channel:")
+      .addFields(
+        { name: "/music play <file>", value: "Join your voice channel and play an uploaded MP3, WAV, OGG, FLAC, or M4A attachment." },
+        { name: "/music stop", value: "Stop playback and disconnect the bot from the voice channel." },
+      ),
     ftbl: new EmbedBuilder()
       .setTitle("⚽ FTBL Section")
       .setColor(0x22c55e)
