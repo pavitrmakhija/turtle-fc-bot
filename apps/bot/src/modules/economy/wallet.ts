@@ -155,7 +155,7 @@ export async function runAdminAddTuc(ctx: BotContext, inv: EconInvocation, targe
     .setColor(0x22c55e)
     .setDescription(
       `<@${inv.user.id}> granted ${formatTuc(amount)} to <@${target.id}>!\n` +
-        `💰 **New Balance:** ${formatTuc(newBalance)}`,
+        `${TUC_EMOJI} **New Balance:** ${formatTuc(newBalance)}`,
     );
 
   await inv.reply({ embeds: [embed] });

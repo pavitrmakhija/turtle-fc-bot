@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
+import { CARDS_EMOJI, creditTuc, debitTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist, TUC_EMOJI, updateSafe } from "./helpers.js";
 
 interface HighLowState {
   bet: number;
@@ -43,9 +43,9 @@ export async function runHighLow(ctx: BotContext, inv: EconInvocation, rawBet: s
     .setTitle("🃏 Higher or Lower?")
     .setColor(0x38bdf8)
     .setDescription(
-      `A secret number between **1 and 100** was drawn!\n\n` +
+      `${CARDS_EMOJI} A secret number between **1 and 100** was drawn!\n\n` +
         `🔍 **Hint Number:** **${state.hint}**\n` +
-        `💰 **Bet:** ${formatTuc(parsed.bet)}  •  Higher/Lower pays **1.8x**, Same pays **5x**!`,
+        `${TUC_EMOJI} **Bet:** ${formatTuc(parsed.bet)}  •  Higher/Lower pays **1.8x**, Same pays **5x**!`,
     );
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -109,9 +109,9 @@ export async function handleHighLowButton(interaction: ButtonInteraction, ctx: B
     .setTitle(`🃏 Higher or Lower — ${won ? "YOU WON!" : "Wrong Guess!"}`)
     .setColor(won ? 0x22c55e : 0xef4444)
     .setDescription(
-      `Hint: **${state.hint}**  •  Secret Number: **${state.secret}**\n` +
+      `${CARDS_EMOJI} Hint: **${state.hint}**  •  Secret Number: **${state.secret}**\n` +
         `Your Guess: **${(guess ?? "").toUpperCase()}**  •  ${won ? `Won ${formatTuc(payout)}!` : `Lost ${formatTuc(state.bet)}`}\n` +
-        `💰 **Balance:** ${formatTuc(balance)}`,
+        `${TUC_EMOJI} **Balance:** ${formatTuc(balance)}`,
     );
   await updateSafe(interaction, { embeds: [embed], components: [] });
   return true;

@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
+import { COIN_BUTTON_EMOJI, creditTuc, debitTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, GEM_BUTTON_EMOJI, GEM_EMOJI, resolveBetInput, trackChecklist, TUC_EMOJI, updateSafe } from "./helpers.js";
 
 const GRID_SIZE = 16;
 
@@ -42,10 +42,10 @@ function buildMinesComponents(ownerId: string, state: MinesState, revealedAll: b
       const isBomb = bombSet.has(idx);
       const isOpen = openedSet.has(idx);
 
-      let emoji = "⬜";
+      let emoji: string | typeof GEM_BUTTON_EMOJI = "⬜";
       let style = ButtonStyle.Secondary;
       if (isOpen && !isBomb) {
-        emoji = "💎";
+        emoji = GEM_BUTTON_EMOJI;
         style = ButtonStyle.Success;
       } else if (revealedAll && isBomb) {
         emoji = "💣";
@@ -73,7 +73,7 @@ function buildMinesComponents(ownerId: string, state: MinesState, revealedAll: b
         new ButtonBuilder()
           .setCustomId(`econ:mines:${ownerId}:cash`)
           .setLabel(state.opened.length > 0 ? `Cash Out ${cashVal.toLocaleString()} TUC (${mult}x)` : "Pick a Tile First")
-          .setEmoji("💰")
+          .setEmoji(COIN_BUTTON_EMOJI)
           .setStyle(state.opened.length > 0 ? ButtonStyle.Primary : ButtonStyle.Secondary)
           .setDisabled(state.opened.length === 0),
       ),
@@ -111,7 +111,7 @@ export async function runMines(ctx: BotContext, inv: EconInvocation, rawBet: str
   const embed = new EmbedBuilder()
     .setTitle(`💣 TUC Mines (${bombCount} Bombs)`)
     .setColor(0x38bdf8)
-    .setDescription(`Bet: ${formatTuc(parsed.bet)}  •  Multiplier: **1.00x**\nTap safe tiles for 💎, or Cash Out anytime!`);
+    .setDescription(`Bet: ${formatTuc(parsed.bet)}  •  Multiplier: **1.00x**\nTap safe tiles for ${GEM_EMOJI}, or Cash Out anytime!`);
 
   await inv.reply({ embeds: [embed], components: buildMinesComponents(inv.user.id, state, false) });
 }
@@ -169,7 +169,7 @@ export async function handleMinesButton(interaction: ButtonInteraction, ctx: Bot
     const embed = new EmbedBuilder()
       .setTitle(`💰 Mines Cashed Out! (${mult}x)`)
       .setColor(0x22c55e)
-      .setDescription(`Bet: ${formatTuc(state.bet)}  •  Won: ${formatTuc(payout)}\n💰 **Balance:** ${formatTuc(balance)}`);
+      .setDescription(`${GEM_EMOJI} Bet: ${formatTuc(state.bet)}  •  Won: ${formatTuc(payout)}\n${TUC_EMOJI} **Balance:** ${formatTuc(balance)}`);
     await updateSafe(interaction, { embeds: [embed], components: buildMinesComponents(ownerId, state, true) });
     return true;
   }
@@ -188,7 +188,7 @@ export async function handleMinesButton(interaction: ButtonInteraction, ctx: Bot
     const embed = new EmbedBuilder()
       .setTitle("💥 BOOM! You Hit a Mine!")
       .setColor(0xef4444)
-      .setDescription(`Lost ${formatTuc(state.bet)}!\n💰 **Balance:** ${formatTuc(balance)}`);
+      .setDescription(`Lost ${formatTuc(state.bet)}!\n${TUC_EMOJI} **Balance:** ${formatTuc(balance)}`);
     await updateSafe(interaction, { embeds: [embed], components: buildMinesComponents(ownerId, state, true) });
     return true;
   }
@@ -204,7 +204,7 @@ export async function handleMinesButton(interaction: ButtonInteraction, ctx: Bot
     const embed = new EmbedBuilder()
       .setTitle(`🏆 FULL BOARD CLEAR! (${mult}x)`)
       .setColor(0xfacc15)
-      .setDescription(`Won ${formatTuc(payout)}!\n💰 **Balance:** ${formatTuc(balance)}`);
+      .setDescription(`${GEM_EMOJI} Won ${formatTuc(payout)}!\n${TUC_EMOJI} **Balance:** ${formatTuc(balance)}`);
     await updateSafe(interaction, { embeds: [embed], components: buildMinesComponents(ownerId, state, true) });
     return true;
   }
@@ -214,7 +214,7 @@ export async function handleMinesButton(interaction: ButtonInteraction, ctx: Bot
     .setTitle(`💣 TUC Mines (${state.bombs.length} Bombs)`)
     .setColor(0x22c55e)
     .setDescription(
-      `💎 Safe Tiles: **${state.opened.length}**  •  Live Multiplier: **${mult}x**\n` +
+      `${GEM_EMOJI} Safe Tiles: **${state.opened.length}**  •  Live Multiplier: **${mult}x**\n` +
         `Potential Payout: ${formatTuc(Math.floor(state.bet * mult))}`,
     );
   await updateSafe(interaction, { embeds: [embed], components: buildMinesComponents(ownerId, state, false) });

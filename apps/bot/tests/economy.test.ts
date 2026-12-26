@@ -73,11 +73,13 @@ test("parseTucPrefixInvocation resolves tuc commands and OwO short aliases clean
   assert.deepEqual(parseTucPrefixInvocation("tuc cl"), { command: "checklist", args: [] });
   assert.deepEqual(parseTucPrefixInvocation("tuc hl 250"), { command: "highlow", args: ["250"] });
   assert.deepEqual(parseTucPrefixInvocation("tuc add <@123> 50k"), { command: "add", args: ["<@123>", "50k"] });
-  assert.deepEqual(parseTucPrefixInvocation("t!bal"), { command: "balance", args: [] });
-  assert.deepEqual(parseTucPrefixInvocation("t! cf 500 t"), { command: "coinflip", args: ["500", "t"] });
-  assert.deepEqual(parseTucPrefixInvocation("t!slots 1k"), { command: "slots", args: ["1k"] });
-  assert.deepEqual(parseTucPrefixInvocation("t!add <@123> 25k"), { command: "add", args: ["<@123>", "25k"] });
-  assert.equal(parseTucPrefixInvocation("t!"), null);
+  assert.deepEqual(parseTucPrefixInvocation("t bal"), { command: "balance", args: [] });
+  assert.deepEqual(parseTucPrefixInvocation("t cf 500 t"), { command: "coinflip", args: ["500", "t"] });
+  assert.deepEqual(parseTucPrefixInvocation("t slots 1k"), { command: "slots", args: ["1k"] });
+  assert.deepEqual(parseTucPrefixInvocation("t add <@123> 25k"), { command: "add", args: ["<@123>", "25k"] });
+  assert.equal(parseTucPrefixInvocation("t!play song"), null);
+  assert.equal(parseTucPrefixInvocation("thanks bro"), null);
+  assert.equal(parseTucPrefixInvocation("t"), null);
   assert.equal(parseTucPrefixInvocation("hello world"), null);
   assert.equal(parseTucPrefixInvocation("tuc nonexistent"), null);
 

@@ -8,7 +8,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, getUtcDateKey, TUC_NAME, updateSafe } from "./helpers.js";
+import { COIN_BUTTON_EMOJI, creditTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, GEM_EMOJI, getUtcDateKey, TUC_EMOJI, TUC_NAME, updateSafe } from "./helpers.js";
 
 export interface EconChecklistTask {
   key: "daily" | "cookie" | "social" | "gamble" | "win_bet";
@@ -58,8 +58,8 @@ async function buildChecklistView(ctx: BotContext, userId: string, username: str
     .setColor(0x22c55e)
     .setDescription(
       `${lines.join("\n")}\n\n` +
-        `🏆 **Full Completion Bonus:** ${bonusRow?.claimed ? "✅ Claimed" : allComplete ? "🎁 Ready (+500 TUC!)" : `⬜ Complete all 5 (+${CHECKLIST_FULL_BONUS} ${TUC_NAME})`}\n` +
-        `💰 **Balance:** ${formatTuc(user.coins)}`,
+        `${GEM_EMOJI} **Full Completion Bonus:** ${bonusRow?.claimed ? "✅ Claimed" : allComplete ? "🎁 Ready (+500 TUC!)" : `⬜ Complete all 5 (+${CHECKLIST_FULL_BONUS} ${TUC_NAME})`}\n` +
+        `${TUC_EMOJI} **Balance:** ${formatTuc(user.coins)}`,
     )
     .setFooter({ text: `Resets daily at 00:00 UTC (${periodKey})` });
 
@@ -67,7 +67,7 @@ async function buildChecklistView(ctx: BotContext, userId: string, username: str
     new ButtonBuilder()
       .setCustomId(`econ:cl:claim:${userId}`)
       .setLabel(claimableCount > 0 ? `Claim Rewards (${claimableCount})` : "No Rewards Ready")
-      .setEmoji("🎁")
+      .setEmoji(COIN_BUTTON_EMOJI)
       .setStyle(claimableCount > 0 ? ButtonStyle.Success : ButtonStyle.Secondary)
       .setDisabled(claimableCount === 0),
   );

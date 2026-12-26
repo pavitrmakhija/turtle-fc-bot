@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
+import { CARDS_EMOJI, creditTuc, debitTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist, TUC_EMOJI, updateSafe } from "./helpers.js";
 
 export interface PlayingCard {
   rank: string;
@@ -75,11 +75,12 @@ function buildActiveBjView(ownerId: string, state: BjState, canDouble: boolean) 
   const embed = new EmbedBuilder()
     .setTitle("🃏 Blackjack (TUC)")
     .setColor(0x38bdf8)
+    .setDescription(`${CARDS_EMOJI} **Bet:** ${formatTuc(state.bet)}`)
     .addFields(
       { name: `Your Hand (${pScore})`, value: formatHand(state.player), inline: false },
       { name: `Dealer Hand (${dVisible} + ?)`, value: formatHand(state.dealer, true), inline: false },
     )
-    .setFooter({ text: `Current Bet: ${state.bet.toLocaleString()} TUC • Hit, Stand, or Double Down` });
+    .setFooter({ text: "Choose Hit, Stand, or Double Down" });
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`econ:bj:${ownerId}:hit`).setLabel("Hit").setEmoji("🃏").setStyle(ButtonStyle.Primary),
@@ -147,8 +148,8 @@ async function finishBjGame(
       { name: `Dealer Hand (${dScore})`, value: formatHand(state.dealer), inline: false },
     )
     .setDescription(
-      `Bet: ${formatTuc(state.bet)}  •  Payout: ${formatTuc(payout)}\n` +
-        `💰 **Balance:** ${formatTuc(balance)}`,
+      `${CARDS_EMOJI} Bet: ${formatTuc(state.bet)}  •  Payout: ${formatTuc(payout)}\n` +
+        `${TUC_EMOJI} **Balance:** ${formatTuc(balance)}`,
     );
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(

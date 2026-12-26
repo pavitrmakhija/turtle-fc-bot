@@ -21,11 +21,9 @@ import {
   SLOT_SPIN_EMOJI,
   trackChecklist,
   TUC_EMOJI,
-  TUC_NAME,
   updateSafe,
 } from "./helpers.js";
 
-export type CoinSide = "heads" | "tails";
 export type SlotSymbol = "🐢" | "💎" | "🪙" | "🍀" | "🔔" | "🍒";
 
 const SLOT_TABLE: readonly { symbol: SlotSymbol; weight: number }[] = [
@@ -38,11 +36,6 @@ const SLOT_TABLE: readonly { symbol: SlotSymbol; weight: number }[] = [
 ];
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** Flips a fair coin cryptographically (50/50 heads or tails). */
-export function flipCoin(): CoinSide {
-  return crypto.randomInt(0, 2) === 0 ? "heads" : "tails";
-}
 
 function spinOneReel(): SlotSymbol {
   const total = SLOT_TABLE.reduce((acc, s) => acc + s.weight, 0);
@@ -95,41 +88,6 @@ export function formatSlotsContent(
     `  \`|         |\`   ${statusText}\n` +
     "  `|         |`"
   );
-}
-
-async function runCoinflipGame(ctx: BotContext, userId: string, username: string, rawBet: string, side: CoinSide) {
-  const user = await ensureEconomyUser(ctx, userId, username);
-  const parsed = resolveBetInput(rawBet, user.coins);
-  if (!parsed.ok) return { error: parsed.error };
-
-  const debit = await debitTuc(ctx, userId, username, parsed.bet);
-  if (!debit.ok) return { error: `Insufficient balance (${formatTuc(debit.balance)}).` };
-
-  const result = flipCoin();
-  const won = result === side;
-  const payout = won ? parsed.bet * 2 : 0;
-  const newBalance = won ? await creditTuc(ctx, userId, username, payout) : debit.balance;
-
-  trackChecklist(ctx, userId, "gamble");
-  if (won) trackChecklist(ctx, userId, "win_bet");
-
-  const embed = new EmbedBuilder()
-    .setTitle(`🪙 Coinflip — ${won ? "YOU WON!" : "You Lost!"}`)
-    .setColor(won ? 0x22c55e : 0xef4444)
-    .setDescription(
-      `Picked: **${side.toUpperCase()}**  •  Landed: **${result.toUpperCase()}**\n` +
-        `Wager: ${formatTuc(parsed.bet)}  •  ${won ? `Payout: ${formatTuc(payout)} (+${parsed.bet.toLocaleString()} ${TUC_NAME})` : `Lost ${formatTuc(parsed.bet)}`}\n` +
-        `💰 **Balance:** ${formatTuc(newBalance)}`,
-    );
-
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`econ:cf:${userId}:${parsed.bet}:${side}`)
-      .setLabel(`Flip Again (${parsed.bet.toLocaleString()} ${side.toUpperCase()})`)
-      .setEmoji("🪙")
-      .setStyle(ButtonStyle.Primary),
-  );
-  return { embed, components: [row] };
 }
 
 async function animateAndFinishSlots(
@@ -201,17 +159,7 @@ async function animateAndFinishSlots(
   return { ok: true as const };
 }
 
-/** Shared coinflip entry used by /coinflip and `tuc cf <amount> [h|t]`. */
-export async function runCoinflip(ctx: BotContext, inv: EconInvocation, rawBet: string, side: CoinSide = "heads") {
-  const out = await runCoinflipGame(ctx, inv.user.id, inv.user.username, rawBet, side);
-  if ("error" in out) {
-    await inv.reply({ content: `❌ ${out.error}` });
-    return;
-  }
-  await inv.reply({ embeds: [out.embed], components: out.components });
-}
-
-/** Shared animated slots entry used by /slots and `tuc slots <amount>`. */
+/** Shared animated slots entry used by /slots, `t slots`, and `tuc slots`. */
 export async function runSlots(ctx: BotContext, inv: EconInvocation, rawBet: string) {
   const res = await animateAndFinishSlots(ctx, inv.user.id, inv.user.username, rawBet, (payload) => inv.reply(payload));
   if ("error" in res) {
@@ -219,35 +167,9 @@ export async function runSlots(ctx: BotContext, inv: EconInvocation, rawBet: str
   }
 }
 
-export const coinflipCommand: SlashCommand = {
-  name: "coinflip",
-  description: "Bet TUC on a 50/50 Heads or Tails coinflip (tuc cf)",
-  moduleId: "economy",
-  toJSON() {
-    return new SlashCommandBuilder()
-      .setName(this.name)
-      .setDescription(this.description)
-      .addStringOption((o) => o.setName("amount").setDescription("TUC bet (e.g. 500, 10k, all — max 250k)").setRequired(true))
-      .addStringOption((o) =>
-        o
-          .setName("side")
-          .setDescription("Heads or Tails (defaults to Heads)")
-          .addChoices({ name: "Heads", value: "heads" }, { name: "Tails", value: "tails" })
-          .setRequired(false),
-      )
-      .toJSON();
-  },
-  async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const rawBet = interaction.options.getString("amount", true);
-    const side = (interaction.options.getString("side") as CoinSide | null) ?? "heads";
-    const inv = await econInvDeferred(interaction);
-    await runCoinflip(ctx, inv, rawBet, side);
-  },
-};
-
 export const slotsCommand: SlashCommand = {
   name: "slots",
-  description: "Spin the animated OwO-style 3-reel TUC slot machine up to 10x (tuc slots)",
+  description: "Spin the animated OwO-style 3-reel TUC slot machine up to 10x (t slots)",
   moduleId: "economy",
   toJSON() {
     return new SlashCommandBuilder()
@@ -262,30 +184,17 @@ export const slotsCommand: SlashCommand = {
   },
 };
 
-/** Handles Coinflip and Slots repeat-bet button clicks. */
-export async function handleSimpleBetButtons(interaction: ButtonInteraction, ctx: BotContext): Promise<boolean> {
-  const id = interaction.customId;
-  if (!id.startsWith("econ:cf:") && !id.startsWith("econ:slots:")) return false;
-
-  const parts = id.split(":");
-  const kind = parts[1];
+/** Handles Slots Spin Again button clicks. */
+export async function handleSlotsButton(interaction: ButtonInteraction, ctx: BotContext): Promise<boolean> {
+  if (!interaction.customId.startsWith("econ:slots:")) return false;
+  const parts = interaction.customId.split(":");
   const ownerId = parts[2];
   if (ownerId !== interaction.user.id) {
-    await interaction.reply({ content: "Start your own bet using `/coinflip` or `/slots`!", ephemeral: true });
+    await interaction.reply({ content: "Start your own spin using `/slots` or `t slots`!", ephemeral: true });
     return true;
   }
 
   await interaction.deferUpdate();
-  if (kind === "cf") {
-    const out = await runCoinflipGame(ctx, ownerId, interaction.user.username, parts[3] ?? "0", (parts[4] as CoinSide) ?? "heads");
-    if ("error" in out) {
-      await interaction.followUp({ content: `❌ ${out.error}`, ephemeral: true });
-      return true;
-    }
-    await updateSafe(interaction, { embeds: [out.embed], components: out.components });
-    return true;
-  }
-
   const res = await animateAndFinishSlots(ctx, ownerId, interaction.user.username, parts[3] ?? "0", (payload) =>
     updateSafe(interaction, payload),
   );

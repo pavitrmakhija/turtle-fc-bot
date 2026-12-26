@@ -1,7 +1,8 @@
 import type { BotModule } from "../../core/types.js";
 import { bjCommand, handleBjButton } from "./blackjack.js";
 import { checklistCommand, handleChecklistButton } from "./checklist.js";
-import { coinflipCommand, handleSimpleBetButtons, slotsCommand } from "./gambling.js";
+import { coinflipCommand, handleCoinflipButton } from "./coinflip.js";
+import { handleSlotsButton, slotsCommand } from "./gambling.js";
 import { handleHighLowButton, highlowCommand } from "./highlow.js";
 import { lotteryCommand } from "./lottery.js";
 import { handleMinesButton, minesCommand } from "./mines.js";
@@ -32,7 +33,8 @@ export const economyModule: BotModule = {
   ],
   async onButton(interaction, ctx) {
     if (await handleChecklistButton(interaction, ctx)) return true;
-    if (await handleSimpleBetButtons(interaction, ctx)) return true;
+    if (await handleCoinflipButton(interaction, ctx)) return true;
+    if (await handleSlotsButton(interaction, ctx)) return true;
     if (await handleHighLowButton(interaction, ctx)) return true;
     if (await handleBjButton(interaction, ctx)) return true;
     if (await handleMinesButton(interaction, ctx)) return true;

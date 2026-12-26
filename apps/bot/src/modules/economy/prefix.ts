@@ -2,7 +2,8 @@ import type { Message, User } from "discord.js";
 import type { BotContext } from "../../core/types.js";
 import { runBlackjack } from "./blackjack.js";
 import { runChecklist } from "./checklist.js";
-import { type CoinSide, runCoinflip, runSlots } from "./gambling.js";
+import { type CoinSide, runCoinflip } from "./coinflip.js";
+import { runSlots } from "./gambling.js";
 import { econInvFromMessage } from "./helpers.js";
 import { runHighLow } from "./highlow.js";
 import { runLottery } from "./lottery.js";
@@ -43,18 +44,18 @@ const TUC_ALIAS_MAP: Record<string, string> = {
   lotto: "lottery",
 };
 
-/** Parses `tuc <command>` or `t!<command>` prefix invocations cleanly. */
+/** Parses `tuc <command>` or `t <command>` prefix invocations cleanly (`t!` stays reserved for Music). */
 export function parseTucPrefixInvocation(
   content: string,
 ): { command: string; args: string[] } | null {
   const trimmed = content.trim();
   let rest: string;
-  if (/^t!/i.test(trimmed)) {
-    rest = trimmed.slice(2).trim();
-    if (!rest) return null;
-  } else if (/^tuc(?:\s+|$)/i.test(trimmed)) {
+  if (/^tuc(?:\s+|$)/i.test(trimmed)) {
     rest = trimmed.replace(/^tuc\s*/i, "").trim();
     if (!rest) return { command: "balance", args: [] };
+  } else if (/^t\s+/i.test(trimmed)) {
+    rest = trimmed.replace(/^t\s+/i, "").trim();
+    if (!rest) return null;
   } else {
     return null;
   }

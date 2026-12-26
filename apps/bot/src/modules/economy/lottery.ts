@@ -9,8 +9,10 @@ import {
   ensureEconomyUser,
   formatRemaining,
   formatTuc,
+  GEM_EMOJI,
   getUtcDateKey,
   resolveBetInput,
+  TUC_EMOJI,
 } from "./helpers.js";
 
 /** Picks a weighted winner from lottery ticket amounts using cryptographic randomness. */
@@ -125,9 +127,9 @@ export async function runLottery(ctx: BotContext, inv: EconInvocation, rawAmount
     .setColor(0xfacc15)
     .setDescription(
       (enteredAmt > 0 ? `✅ Entered ${formatTuc(enteredAmt)} into today's pot!\n\n` : "") +
-        `💰 **Total Pot:** ${formatTuc(totalPot)}\n` +
+        `${TUC_EMOJI} **Total Pot:** ${formatTuc(totalPot)}\n` +
         `👥 **Participants:** ${uniquePlayers}\n` +
-        `🎫 **Your Stake:** ${formatTuc(myStake)} (**${chance}%** win chance)\n` +
+        `${GEM_EMOJI} **Your Stake:** ${formatTuc(myStake)} (**${chance}%** win chance)\n` +
         `⏳ **Draws in:** **${timeLeft}** (00:00 UTC)` +
         (lastDraw?.winnerUsername
           ? `\n\n🏆 **Last Winner (${lastDraw.roundKey}):** **${lastDraw.winnerUsername}** won ${formatTuc(lastDraw.totalPot)}`
