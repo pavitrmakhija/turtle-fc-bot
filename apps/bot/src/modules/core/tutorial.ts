@@ -171,12 +171,15 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
       )
       .setFooter({ text: "Tap a button below • Moderation supports /cmd, -m alias, & @Turtle alias" }),
     music: new EmbedBuilder()
-      .setTitle("🎵 Music (By Shiro)")
+      .setTitle("🎵 Music (Jockie-Style • `t!` Prefix)")
       .setColor(0x38bdf8)
       .setDescription(
-        "`t!play <title>` — Find and queue a server library track\n" +
-          "`t!queue` — Show current and upcoming tracks\n" +
-          "`t!stop` — Stop playback & leave VC",
+        "`t!play <song/url>` · `t!search <song>` — Stream in VC\n" +
+          "`t!queue` · `t!np` · `t!skip` · `t!skipto <#>` — Queue controls\n" +
+          "`t!pause` · `t!resume` · `t!volume <0-200>` — Player controls\n" +
+          "`t!loop [track|queue|off]` · `t!shuffle` · `t!24/7` — Modes\n" +
+          "`t!bassboost` · `t!8d` · `t!nightcore` · `t!karaoke` · `t!speed`\n" +
+          "`t!lyrics [song]` · `t!searchlyrics <text>` · `t!leave`",
       ),
     ftbl: new EmbedBuilder()
       .setTitle("⚽ FTBL Section")

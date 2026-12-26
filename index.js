@@ -67,6 +67,19 @@ function main() {
 
   const dirs = [dbDir, rendererDir, botDir];
   for (const dir of dirs) ensureDeps(dir);
+
+  const ffmpegBin = path.join(
+    botDir,
+    "node_modules",
+    "ffmpeg-static",
+    process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg",
+  );
+  const ffmpegInstall = path.join(botDir, "node_modules", "ffmpeg-static", "install.js");
+  if (!fs.existsSync(ffmpegBin) && fs.existsSync(ffmpegInstall)) {
+    console.log("🐢 Music | Ensuring ffmpeg binary is installed...");
+    run("node node_modules/ffmpeg-static/install.js", botDir);
+  }
+
   // Only reuse compiled artifacts for an unmodified, identifiable source tree.
   let revision = "";
   try {
