@@ -9,7 +9,21 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist, TUC_NAME, updateSafe } from "./helpers.js";
+import {
+  creditTuc,
+  debitTuc,
+  econInvDeferred,
+  type EconInvocation,
+  type EditableReply,
+  ensureEconomyUser,
+  formatTuc,
+  resolveBetInput,
+  SLOT_SPIN_EMOJI,
+  trackChecklist,
+  TUC_EMOJI,
+  TUC_NAME,
+  updateSafe,
+} from "./helpers.js";
 
 export type CoinSide = "heads" | "tails";
 export type SlotSymbol = "🐢" | "💎" | "🪙" | "🍀" | "🔔" | "🍒";
@@ -22,6 +36,8 @@ const SLOT_TABLE: readonly { symbol: SlotSymbol; weight: number }[] = [
   { symbol: "💎", weight: 8 },
   { symbol: "🐢", weight: 4 },
 ];
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Flips a fair coin cryptographically (50/50 heads or tails). */
 export function flipCoin(): CoinSide {
@@ -66,6 +82,21 @@ export function evaluateSlotSpin(
   return { multiplier: 0, payout: 0, title: "No Match — Better Luck Next Spin!" };
 }
 
+/** Renders the classic OwO `___SLOTS___` ASCII slot machine frame cleanly. */
+export function formatSlotsContent(
+  username: string,
+  bet: number,
+  displayedReels: readonly [string, string, string],
+  statusText: string,
+): string {
+  return (
+    "**`___SLOTS___`**\n" +
+    `\` \` ${displayedReels[0]} ${displayedReels[1]} ${displayedReels[2]} \` \` **${username}** bet ${TUC_EMOJI} **${bet.toLocaleString("en-US")}**\n` +
+    `  \`|         |\`   ${statusText}\n` +
+    "  `|         |`"
+  );
+}
+
 async function runCoinflipGame(ctx: BotContext, userId: string, username: string, rawBet: string, side: CoinSide) {
   const user = await ensureEconomyUser(ctx, userId, username);
   const parsed = resolveBetInput(rawBet, user.coins);
@@ -79,7 +110,7 @@ async function runCoinflipGame(ctx: BotContext, userId: string, username: string
   const payout = won ? parsed.bet * 2 : 0;
   const newBalance = won ? await creditTuc(ctx, userId, username, payout) : debit.balance;
 
-  await trackChecklist(ctx, userId, "gamble");
+  trackChecklist(ctx, userId, "gamble");
   if (won) trackChecklist(ctx, userId, "win_bet");
 
   const embed = new EmbedBuilder()
@@ -101,7 +132,17 @@ async function runCoinflipGame(ctx: BotContext, userId: string, username: string
   return { embed, components: [row] };
 }
 
-async function runSlotsGame(ctx: BotContext, userId: string, username: string, rawBet: string) {
+async function animateAndFinishSlots(
+  ctx: BotContext,
+  userId: string,
+  username: string,
+  rawBet: string,
+  sendFrame: (payload: {
+    content: string;
+    embeds: EmbedBuilder[];
+    components: ActionRowBuilder<ButtonBuilder>[];
+  }) => Promise<EditableReply | unknown>,
+) {
   const user = await ensureEconomyUser(ctx, userId, username);
   const parsed = resolveBetInput(rawBet, user.coins);
   if (!parsed.ok) return { error: parsed.error };
@@ -116,26 +157,48 @@ async function runSlotsGame(ctx: BotContext, userId: string, username: string, r
   trackChecklist(ctx, userId, "gamble");
   if (res.payout > parsed.bet) trackChecklist(ctx, userId, "win_bet");
 
-  const embed = new EmbedBuilder()
-    .setTitle(`🎰 TUC Slots — ${res.title}`)
-    .setColor(res.payout > parsed.bet ? 0x22c55e : res.payout === parsed.bet ? 0xfacc15 : 0xef4444)
-    .setDescription(
-      `╔═══════════════╗\n` +
-        `║  ${reels[0]}  │  ${reels[1]}  │  ${reels[2]}  ║\n` +
-        `╚═══════════════╝\n` +
-        `Wager: ${formatTuc(parsed.bet)}  •  Payout: ${formatTuc(res.payout)}\n` +
-        `💰 **Balance:** ${formatTuc(newBalance)}`,
-    )
-    .setFooter({ text: "🐢x10 | 💎x5 | 🪙x3 | 🍀x2 | 🔔/🍒x1.5 | 2x 🐢/💎/🪙 = 1x" });
+  const buildRow = (disabled: boolean) =>
+    new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`econ:slots:${userId}:${parsed.bet}`)
+        .setLabel(`Spin Again (${parsed.bet.toLocaleString()})`)
+        .setEmoji("🎰")
+        .setStyle(ButtonStyle.Primary)
+        .setDisabled(disabled),
+    );
 
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`econ:slots:${userId}:${parsed.bet}`)
-      .setLabel(`Spin Again (${parsed.bet.toLocaleString()})`)
-      .setEmoji("🎰")
-      .setStyle(ButtonStyle.Primary),
-  );
-  return { embed, components: [row] };
+  const sent = (await sendFrame({
+    content: formatSlotsContent(username, parsed.bet, [SLOT_SPIN_EMOJI, SLOT_SPIN_EMOJI, SLOT_SPIN_EMOJI], "and spinning..."),
+    embeds: [],
+    components: [buildRow(true)],
+  })) as EditableReply | undefined;
+
+  const editFrame = async (display: [string, string, string], status: string, done: boolean) => {
+    const payload = {
+      content: formatSlotsContent(username, parsed.bet, display, status),
+      embeds: [],
+      components: [buildRow(!done)],
+    };
+    if (sent && typeof sent.edit === "function") {
+      await sent.edit(payload).catch(() => undefined);
+    }
+  };
+
+  await sleep(700);
+  await editFrame([reels[0], SLOT_SPIN_EMOJI, SLOT_SPIN_EMOJI], "and spinning...", false);
+  await sleep(700);
+  await editFrame([reels[0], reels[1], SLOT_SPIN_EMOJI], "and spinning...", false);
+  await sleep(700);
+
+  const statusText =
+    res.payout > parsed.bet
+      ? `and won ${TUC_EMOJI} **${res.payout.toLocaleString("en-US")}**! (**${res.multiplier}x** • Bal: **${newBalance.toLocaleString("en-US")}**)`
+      : res.payout === parsed.bet
+        ? `and broke even (${TUC_EMOJI} **${res.payout.toLocaleString("en-US")}** • Bal: **${newBalance.toLocaleString("en-US")}**)`
+        : `and lost everything... (Bal: **${newBalance.toLocaleString("en-US")}**)`;
+
+  await editFrame(reels, statusText, true);
+  return { ok: true as const };
 }
 
 /** Shared coinflip entry used by /coinflip and `tuc cf <amount> [h|t]`. */
@@ -148,14 +211,12 @@ export async function runCoinflip(ctx: BotContext, inv: EconInvocation, rawBet: 
   await inv.reply({ embeds: [out.embed], components: out.components });
 }
 
-/** Shared slots entry used by /slots and `tuc slots <amount>`. */
+/** Shared animated slots entry used by /slots and `tuc slots <amount>`. */
 export async function runSlots(ctx: BotContext, inv: EconInvocation, rawBet: string) {
-  const out = await runSlotsGame(ctx, inv.user.id, inv.user.username, rawBet);
-  if ("error" in out) {
-    await inv.reply({ content: `❌ ${out.error}` });
-    return;
+  const res = await animateAndFinishSlots(ctx, inv.user.id, inv.user.username, rawBet, (payload) => inv.reply(payload));
+  if ("error" in res) {
+    await inv.reply({ content: `❌ ${res.error}` });
   }
-  await inv.reply({ embeds: [out.embed], components: out.components });
 }
 
 export const coinflipCommand: SlashCommand = {
@@ -186,7 +247,7 @@ export const coinflipCommand: SlashCommand = {
 
 export const slotsCommand: SlashCommand = {
   name: "slots",
-  description: "Spin the OwO-style 3-reel TUC slot machine up to 10x (tuc slots)",
+  description: "Spin the animated OwO-style 3-reel TUC slot machine up to 10x (tuc slots)",
   moduleId: "economy",
   toJSON() {
     return new SlashCommandBuilder()
@@ -215,14 +276,21 @@ export async function handleSimpleBetButtons(interaction: ButtonInteraction, ctx
   }
 
   await interaction.deferUpdate();
-  const out =
-    kind === "cf"
-      ? await runCoinflipGame(ctx, ownerId, interaction.user.username, parts[3] ?? "0", (parts[4] as CoinSide) ?? "heads")
-      : await runSlotsGame(ctx, ownerId, interaction.user.username, parts[3] ?? "0");
-  if ("error" in out) {
-    await interaction.followUp({ content: `❌ ${out.error}`, ephemeral: true });
+  if (kind === "cf") {
+    const out = await runCoinflipGame(ctx, ownerId, interaction.user.username, parts[3] ?? "0", (parts[4] as CoinSide) ?? "heads");
+    if ("error" in out) {
+      await interaction.followUp({ content: `❌ ${out.error}`, ephemeral: true });
+      return true;
+    }
+    await updateSafe(interaction, { embeds: [out.embed], components: out.components });
     return true;
   }
-  await updateSafe(interaction, { embeds: [out.embed], components: out.components });
+
+  const res = await animateAndFinishSlots(ctx, ownerId, interaction.user.username, parts[3] ?? "0", (payload) =>
+    updateSafe(interaction, payload),
+  );
+  if ("error" in res) {
+    await interaction.followUp({ content: `❌ ${res.error}`, ephemeral: true });
+  }
   return true;
 }

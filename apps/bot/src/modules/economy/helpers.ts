@@ -11,6 +11,14 @@ import type {
 } from "discord.js";
 import type { BotContext } from "../../core/types.js";
 
+export interface EditableReply {
+  edit: (payload: {
+    content?: string;
+    embeds?: EmbedBuilder[];
+    components?: ActionRowBuilder<ButtonBuilder>[];
+  }) => Promise<unknown>;
+}
+
 export interface EconInvocation {
   user: User;
   reply: (payload: {
@@ -18,7 +26,7 @@ export interface EconInvocation {
     embeds?: EmbedBuilder[];
     components?: ActionRowBuilder<ButtonBuilder>[];
     ephemeral?: boolean;
-  }) => Promise<unknown>;
+  }) => Promise<EditableReply | unknown>;
 }
 
 /** Creates an EconInvocation from a slash command, deferring immediately to prevent 3s timeouts. */
@@ -53,6 +61,7 @@ export const TUC_EMOJI = "<a:tuc_coin:1586319478122221661>";
 export const STREAK_EMOJI = "<a:tuc_streak:1586319485457924207>";
 export const COOKIE_EMOJI = "<a:tuc_cookie:1586319494740189218>";
 export const LUCK_EMOJI = "<a:tuc_luck:1586319497810280478>";
+export const SLOT_SPIN_EMOJI = "<a:tuc_spin:1586388199163306097>";
 export const TUC_SYMBOL = TUC_EMOJI;
 export const TUC_NAME = "TUC";
 export const MAX_BET = 250_000;

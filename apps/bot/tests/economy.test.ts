@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { scoreBlackjackHand } from "../src/modules/economy/blackjack.js";
-import { evaluateSlotSpin } from "../src/modules/economy/gambling.js";
-import { MAX_BET, resolveBetInput } from "../src/modules/economy/helpers.js";
+import { evaluateSlotSpin, formatSlotsContent } from "../src/modules/economy/gambling.js";
+import { MAX_BET, resolveBetInput, SLOT_SPIN_EMOJI } from "../src/modules/economy/helpers.js";
 import { pickWeightedLotteryWinner } from "../src/modules/economy/lottery.js";
 import { computeMinesMultiplier } from "../src/modules/economy/mines.js";
 import { parseTucPrefixInvocation } from "../src/modules/economy/prefix.js";
@@ -28,6 +28,11 @@ test("evaluateSlotSpin awards 10x turtle jackpot, diamond 5x, and 1x pair saves"
   assert.equal(evaluateSlotSpin(["💎", "💎", "💎"], 100).payout, 500);
   assert.equal(evaluateSlotSpin(["🍒", "🐢", "🐢"], 100).payout, 100);
   assert.equal(evaluateSlotSpin(["🍒", "🔔", "🍀"], 100).payout, 0);
+
+  const spinning = formatSlotsContent("messi", 100, [SLOT_SPIN_EMOJI, SLOT_SPIN_EMOJI, SLOT_SPIN_EMOJI], "and spinning...");
+  assert.ok(spinning.includes("`___SLOTS___`"));
+  assert.ok(spinning.includes(SLOT_SPIN_EMOJI));
+  assert.ok(spinning.includes("`|         |`"));
 });
 
 test("scoreBlackjackHand handles soft Aces cleanly without false bust", () => {
