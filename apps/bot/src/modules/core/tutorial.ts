@@ -4,204 +4,260 @@ import {
   ButtonStyle,
   EmbedBuilder,
   SlashCommandBuilder,
+  StringSelectMenuBuilder,
   type ButtonInteraction,
+  type StringSelectMenuInteraction,
 } from "discord.js";
 import type { SlashCommand } from "../../core/types.js";
 
-type SectionKey = "overview" | "music" | "economy" | "ftbl" | "others";
+interface TutorialPage {
+  key: string;
+  label: string;
+  emoji: string;
+  title: string;
+  color: number;
+  description: string;
+  fields: Array<{ name: string; value: string; inline?: boolean }>;
+}
 
-const MOD_PAGES = [
+const TUTORIAL_PAGES: TutorialPage[] = [
   {
-    title: "🛡️ Moderation — Member Actions (1/3)",
-    description: "Manage troublemakers, mutes, bans, nicknames & roles (requires matching Discord permissions).",
+    key: "moderation",
+    label: "1. Moderation",
+    emoji: "🛡️",
+    title: "🛡️ Moderation Commands",
+    color: 0xef4444,
+    description:
+      "Full Dyno-style server moderation with role-hierarchy protection & audit logging.",
     fields: [
-      { name: "/kick @user [reason]", value: "Removes a member from the server and logs a case + DM notice." },
-      { name: "/ban @user [reason] [delete_days]", value: "Permanently bans a user and optionally wipes 0–7 days of messages." },
-      { name: "/softban @user [delete_days] [reason]", value: "Bans and immediately unbans to wipe recent spam without keeping them banned." },
-      { name: "/tempban @user <duration> [reason]", value: "Temporarily bans a user (`30m`, `2h`, `1d`, `1w`) and auto-unbans when expired." },
-      { name: "/unban <user_id> [reason]", value: "Unbans a user from the server using their Discord User ID." },
-      { name: "/timeout @user <duration> [reason]  •  /untimeout @user", value: "Mutes a member for `30s`–`28d` using Discord timeout, or removes an active mute." },
-      { name: "/nick @user [nickname]  •  /role <add|remove|toggle> @user @role", value: "Updates/resets nicknames or safely assigns/removes roles with hierarchy checks." },
+      {
+        name: "Member Actions",
+        value:
+          "• `/kick`, `/ban`, `/unban` — Kick, ban (0–7d cleanup), or unban by ID\n" +
+          "• `/timeout`, `/untimeout` — Mute members (`10m`, `2h`, `1d`) or remove timeout\n" +
+          "• `/nick` — Change or reset a member's server nickname",
+      },
+      {
+        name: "Warnings, Channels & Logs",
+        value:
+          "• `/warn`, `/warnings`, `/clearwarns` — Track & clear member warnings\n" +
+          "• `/purge`, `/slowmode`, `/lock`, `/unlock` — Clean messages & control channels\n" +
+          "• `/modlog` — Set a channel for automatic audit case logs",
+      },
     ],
   },
   {
-    title: "🛡️ Moderation — Warnings & Cases (2/3)",
-    description: "Track strikes, inspect user history, and configure automatic audit logs.",
+    key: "overview",
+    label: "2. Getting Started",
+    emoji: "🐢",
+    title: "New to Turtle FC Bot?",
+    color: 0x22c55e,
+    description:
+      "Here is an interactive guide for you!\n\n" +
+      "**Basic Commands:**\n" +
+      "• `/daily` — Open your **Daily Pack** (24h reset) + Coins\n" +
+      "• `/weekly` — Open your **Weekly Pack** (7d reset) + Coins & Manager\n" +
+      "• **Ultimate XI** (`/draft`, `/team`, `/manager`) — Build your Ultimate XI + 1 Manager, with the Tactics Board, OVR, Team Name, and Tactics Mode!\n\n" +
+      "*Use the menu below to jump into **Turtle Dex**, **Duel Mode**, **Turtle Tactics**, or **Pro Clubs**!*",
     fields: [
-      { name: "/warn @user <reason>", value: "Issues an official warning, saves it to the database, logs a case, and DMs the user." },
-      { name: "/warnings @user", value: "Lists all active warnings for a member along with each Warning ID (`#id`)." },
-      { name: "/delwarn <warning_id>  •  /clearwarns @user", value: "Deletes a single warning by `#id` or clears all active warnings for a user." },
-      { name: "/case <case_id>  •  /modlogs @user", value: "Looks up details for a specific Case ID or shows a member's full moderation history." },
-      { name: "/reason <case_id> <new_reason>", value: "Updates the reason text on an already-logged moderation case." },
-      { name: "/modlog [#channel]", value: "Sets (or clears) the channel where every moderation action is posted automatically." },
+      {
+        name: "Quick Modes Overview",
+        value:
+          "• **🛡️ Moderation** — Full server moderation & audit logs\n" +
+          "• **🐢 Turtle Dex** — Catch spawns, packs, cards, upgrades & trading\n" +
+          "• **🏟️ Stadium Duels (`1v1`–`5v5`)** — Live team draft, Simulation & Real-Duel\n" +
+          "• **⚡ Turtle Tactics** — Turn-based EA FC 26 pitch battles\n" +
+          "• **🏆 Pro Clubs** — Found a club & climb the League Table",
+      },
     ],
   },
   {
-    title: "🛡️ Moderation — Channel Controls (3/3)",
-    description: "Clean up spam and control chat access cleanly during raids or announcements.",
+    key: "customization",
+    label: "3. Customization",
+    emoji: "🎨",
+    title: "🎨 Server Customization",
+    color: 0xa78bfa,
+    description: "Server managers can tune chat spawns to fit their community.",
+    fields: [{ name: "Manage server settings", value: "• `/settings view` — See this server's spawn settings\n• `/settings spawns enabled:true` — Toggle player chat spawns\n• `/settings channel` — Restrict spawns to selected text channels or allow all channels\n\nThese settings require **Manage Server** permission." }],
+  },
+  {
+    key: "minigames",
+    label: "4. Mini-Games",
+    emoji: "🎮",
+    title: "🎮 Quick Mini-Games",
+    color: 0xf472b6,
+    description: "Take a short break between matches and earn a few Turtle Coins.",
+    fields: [{ name: "Play", value: "• `/minigame trivia` — First correct answer in chat wins 40 Coins\n• `/minigame higher-lower guess:<higher|lower>` — Guess the next rating for 20 Coins\n• `/minigame rps pick:<rock|paper|scissors>` — Beat the bot for 25 Coins" }],
+  },
+  {
+    key: "turtledex",
+    label: "5. Turtle Dex (Cards, Packs & Trading)",
+    emoji: "🎒",
+    title: "🐢 Turtle Dex Mode",
+    color: 0x38bdf8,
+    description:
+      "Collect all **427 footballers & 30 managers** with RenderZ card art, upgrade cards, and trade with friends.",
     fields: [
-      { name: "/purge <amount> [@user]", value: "Bulk-deletes 1–100 recent messages (<14 days old), optionally filtered to one user." },
-      { name: "/slowmode <seconds> [#channel]", value: "Sets slowmode cooldown (`0` to `21600` seconds) in the target channel." },
-      { name: "/lock [#channel] [reason]", value: "Prevents `@everyone` from sending messages in the channel." },
-      { name: "/unlock [#channel]", value: "Restores `@everyone` message permissions in the channel." },
+      {
+        name: "Catching, Packs & Economy",
+        value:
+          "• **Chat Spawns** — Guess spawned footballers via GIF hints to claim\n" +
+          "• `/daily` & `/weekly` — Free pack drops + Coins\n" +
+          "• `/shop`, `/buy`, `/balance`, `/quicksell` & `/tasks` — Buy packs & earn Coins",
+      },
+      {
+        name: "Dex, Trading & `/cards`",
+        value:
+          "• `/inventory`, `/player <name>`, `/completion`, `/trade @user`\n" +
+          "• `/cards compare`, `/cards rankings`, `/cards upgrade`, `/cards transfer`, `/cards info`, `/cards last`, `/cards favorite`, `/cards drop`, `/cards duplicate`, `/cards collection`, `/cards count`, `/cards give`, `/cards cooldowns`",
+      },
+    ],
+  },
+  {
+    key: "duel_mode",
+    label: "6. Stadium Duel Mode (1v1–5v5)",
+    emoji: "🏟️",
+    title: "Jump Into The Stadium — Duel Mode",
+    color: 0xf97316,
+    description:
+      "Duel Mode offers **1v1, 2v2, 3v3, 4v4, and 5v5** team battles in two ways:\n\n" +
+      "• **`/duel draft`** — Minute-by-minute **Simulation** after live 10s green-tick drafting (`-j` or **Join**).\n" +
+      "• **`/duel real-duel`** — **Manual Rock-Paper-Scissors Key Moments**! Attack (`Dribble`, `Pass Run`, `Skill Move`, `Pace Abuse`, plus Midfield & Defender moves) vs Defense counters, plus **Visual Penalty & Free Kick Corner Grids** picked secretly right in chat (`Only you can see this`)!",
+    fields: [
+      {
+        name: "🪙 Win Rewards by Mode",
+        value:
+          "• **1v1:** `50 Coins`\n" +
+          "• **2v2:** `75 Coins` each\n" +
+          "• **3v3:** `100 Coins` each\n" +
+          "• **4v4:** `125 Coins` each\n" +
+          "• **5v5:** `150 Coins` each",
+        inline: true,
+      },
+      {
+        name: "Ultimate XI 1v1",
+        value: "Want to use your own saved squad instead? Run `/duel squad @opponent`!",
+        inline: true,
+      },
+    ],
+  },
+  {
+    key: "tactics",
+    label: "7. Turtle Tactics Mode",
+    emoji: "⚡",
+    title: "Turtle Tactics — EA FC 26 Simulation",
+    color: 0x1abc9c,
+    description: "Live turn-based pitch battles with **Finesse**, **Chip**, **Power**, **Trivela**, and **Low Driven** shots + real football GIFs.",
+    fields: [
+      {
+        name: "Commands",
+        value:
+          "• `/tactics play [@opponent]` — Challenge a friend or play solo vs **Shell AI FC**\n" +
+          "• `/tactics club <name>` — Set your custom club name\n" +
+          "• `/tactics profile` & `/tactics leaderboard` — ELO rating & badges",
+      },
+    ],
+  },
+  {
+    key: "proclubs",
+    label: "8. Pro Clubs & League Table",
+    emoji: "🏆",
+    title: "Pro Clubs & Server League Table",
+    color: 0xf1c40f,
+    description: "Create a club with friends, upgrade your Virtual Pro, and climb from Division 10 to Elite Division!",
+    fields: [
+      {
+        name: "Commands",
+        value:
+          "• `/proclub create`, `/proclub join`, `/proclub pro <pos> <playstyle>`\n" +
+          "• `/proclub match [opponent_tag]` — Play 90-min league matches\n" +
+          "• `/proclub table` — View live Standings & Golden Boot leaders",
+      },
     ],
   },
 ];
 
-function buildSectionRows(ownerId: string, active: SectionKey | "mod", modPage?: number) {
-  const row1 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`core:tfctut:top:${ownerId}:mod`)
-      .setLabel("Moderation")
-      .setEmoji("🛡️")
-      .setStyle(active === "mod" ? ButtonStyle.Success : ButtonStyle.Primary),
-    new ButtonBuilder()
-      .setCustomId(`core:tfctut:sec:${ownerId}:music`)
-      .setLabel("Music")
-      .setEmoji("🎵")
-      .setStyle(active === "music" ? ButtonStyle.Success : ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId(`core:tfctut:sec:${ownerId}:economy`)
-      .setLabel("Economy")
-      .setEmoji("🪙")
-      .setStyle(active === "economy" ? ButtonStyle.Success : ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId(`core:tfctut:sec:${ownerId}:ftbl`)
-      .setLabel("FTBL")
-      .setEmoji("⚽")
-      .setStyle(active === "ftbl" ? ButtonStyle.Success : ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId(`core:tfctut:sec:${ownerId}:others`)
-      .setLabel("Others")
-      .setEmoji("🎮")
-      .setStyle(active === "others" ? ButtonStyle.Success : ButtonStyle.Secondary),
+function renderTutorialView(userId: string, pageIndex: number) {
+  const safeIndex = Math.max(0, Math.min(TUTORIAL_PAGES.length - 1, pageIndex));
+  const page = TUTORIAL_PAGES[safeIndex]!;
+
+  const embed = new EmbedBuilder()
+    .setTitle(page.title)
+    .setColor(page.color)
+    .setDescription(page.description)
+    .addFields(...page.fields)
+    .setFooter({ text: `Page ${safeIndex + 1} / ${TUTORIAL_PAGES.length} • Use the menu below` });
+
+  const selectRow = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId(`core:tutorial:select:${userId}`)
+      .setPlaceholder("Jump to a section...")
+      .addOptions(
+        TUTORIAL_PAGES.map((p, idx) => ({
+          label: p.label,
+          value: String(idx),
+          emoji: p.emoji,
+          default: idx === safeIndex,
+        })),
+      ),
   );
 
-  if (active === "mod") {
-    const pageIdx = modPage ?? 0;
-    const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:sec:${ownerId}:overview`)
-        .setLabel("◀ Overview")
-        .setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:mod:${ownerId}:0`)
-        .setLabel("Members (9)")
-        .setStyle(pageIdx === 0 ? ButtonStyle.Success : ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:mod:${ownerId}:1`)
-        .setLabel("Warns & Logs (8)")
-        .setStyle(pageIdx === 1 ? ButtonStyle.Success : ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:mod:${ownerId}:2`)
-        .setLabel("Channels (4)")
-        .setStyle(pageIdx === 2 ? ButtonStyle.Success : ButtonStyle.Secondary),
-    );
-    return [row1, row2];
-  }
+  const buttonRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`core:tutorial:page:${userId}:${safeIndex - 1}`)
+      .setLabel("◀ Prev")
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(safeIndex === 0),
+    new ButtonBuilder()
+      .setCustomId(`core:tutorial:page:${userId}:${safeIndex + 1}`)
+      .setLabel("Next ▶")
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(safeIndex === TUTORIAL_PAGES.length - 1),
+  );
 
-  if (active !== "overview") {
-    const backRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId(`core:tfctut:sec:${ownerId}:overview`)
-        .setLabel("◀ Back to Overview")
-        .setStyle(ButtonStyle.Secondary),
-    );
-    return [row1, backRow];
-  }
-
-  return [row1];
+  return { embed, components: [selectRow, buttonRow] };
 }
 
-export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mod", modPage = 0) {
-  if (viewKey === "mod") {
-    const safePage = Math.max(0, Math.min(MOD_PAGES.length - 1, modPage));
-    const page = MOD_PAGES[safePage]!;
-    const embed = new EmbedBuilder()
-      .setTitle(page.title)
-      .setColor(0xef4444)
-      .setDescription(page.description)
-      .addFields(...page.fields)
-      .setFooter({ text: "Switch Moderation tabs or jump to another section below" });
-    return { embed, components: buildSectionRows(ownerId, "mod", safePage) };
-  }
-
-  const embeds: Record<SectionKey, EmbedBuilder> = {
-    overview: new EmbedBuilder()
-      .setTitle("🐢 Turtle FC (TFC) — Bot Guide")
-      .setColor(0x22c55e)
-      .setDescription(
-        "Welcome to **The Turtle**! Click any section button below to explore its commands:\n\n" +
-          "• **🛡️ Moderation** *(Live)* — Complete Dyno-inspired server moderation, warnings, tempbans, roles, locks & audit logs.\n" +
-          "• **🎵 Music** *(In Development by Shiro)* — Voice playback, queues & playlists.\n" +
-          "• **🪙 Economy** *(Coming Soon)* — Server currency, shop, daily streaks & progression.\n" +
-          "• **⚽ FTBL** *(Coming Soon)* — Complete football section: player cards, packs, squads, duels & league play.\n" +
-          "• **🎮 Others** *(Coming Soon)* — Mini-games, community fun & utilities.",
-      )
-      .setFooter({ text: "Click 🛡️ Moderation below to view all moderation commands" }),
-    music: new EmbedBuilder()
-      .setTitle("🎵 Music Section")
-      .setColor(0x38bdf8)
-      .setDescription("Currently being built by **Shiro** — voice channel playback, track queues, skip/pause/loop & playlists will appear here soon!"),
-    economy: new EmbedBuilder()
-      .setTitle("🪙 Economy Section")
-      .setColor(0xfacc15)
-      .setDescription("Server wallets, daily/weekly rewards, shops, and progression systems will unlock here in a future update."),
-    ftbl: new EmbedBuilder()
-      .setTitle("⚽ FTBL Section")
-      .setColor(0x22c55e)
-      .setDescription("A completely football-based section featuring card collecting, packs, Ultimate XI squads, live duels, and league tables — coming when enabled."),
-    others: new EmbedBuilder()
-      .setTitle("🎮 Others — Mini-Games & Utilities")
-      .setColor(0xa855f7)
-      .setDescription("Fun chat mini-games (Trivia, Tic-Tac-Toe, RPS, Higher-or-Lower) and extra server utilities will appear here soon."),
-  };
-
-  return { embed: embeds[viewKey], components: buildSectionRows(ownerId, viewKey) };
-}
-
-export const tfcCommand: SlashCommand = {
-  name: "tfc",
-  description: "Open the Turtle FC multi-mode bot guide (/tfc tutorial)",
+export const tutorialCommand: SlashCommand = {
+  name: "tutorial",
+  description: "New to Turtle FC Bot? Open an interactive guide for all modes",
   moduleId: "core",
   toJSON() {
     return new SlashCommandBuilder()
       .setName(this.name)
       .setDescription(this.description)
-      .addSubcommand((sub) =>
-        sub.setName("tutorial").setDescription("Browse Moderation, Music, Economy, FTBL, and Others sections"),
-      )
       .toJSON();
   },
   async execute(interaction) {
-    const view = renderTfcTutorialView(interaction.user.id, "overview");
+    const view = renderTutorialView(interaction.user.id, 0);
     await interaction.reply({ embeds: [view.embed], components: view.components });
   },
 };
 
-export async function handleTfcTutorialButton(interaction: ButtonInteraction): Promise<boolean> {
-  if (!interaction.customId.startsWith("core:tfctut:")) return false;
-  const [, , kind, ownerId, arg] = interaction.customId.split(":");
+export async function handleTutorialButton(interaction: ButtonInteraction): Promise<boolean> {
+  if (!interaction.customId.startsWith("core:tutorial:page:")) return false;
+  const [, , , ownerId, pageStr] = interaction.customId.split(":");
   if (ownerId !== interaction.user.id) {
-    await interaction.reply({ content: "Run `/tfc tutorial` to open your own interactive guide!", ephemeral: true });
+    await interaction.reply({ content: "Run `/tutorial` to open your own guide menu!", ephemeral: true });
     return true;
   }
+  const index = Number.parseInt(pageStr ?? "0", 10) || 0;
+  const view = renderTutorialView(ownerId, index);
+  await interaction.update({ embeds: [view.embed], components: view.components });
+  return true;
+}
 
-  if (kind === "top" && arg === "mod") {
-    const view = renderTfcTutorialView(ownerId, "mod", 0);
-    await interaction.update({ embeds: [view.embed], components: view.components });
+export async function handleTutorialSelect(
+  interaction: StringSelectMenuInteraction,
+): Promise<boolean> {
+  if (!interaction.customId.startsWith("core:tutorial:select:")) return false;
+  const [, , , ownerId] = interaction.customId.split(":");
+  if (ownerId !== interaction.user.id) {
+    await interaction.reply({ content: "Run `/tutorial` to open your own guide menu!", ephemeral: true });
     return true;
   }
-
-  if (kind === "mod") {
-    const page = Number.parseInt(arg ?? "0", 10) || 0;
-    const view = renderTfcTutorialView(ownerId, "mod", page);
-    await interaction.update({ embeds: [view.embed], components: view.components });
-    return true;
-  }
-
-  const sec = (arg as SectionKey) ?? "overview";
-  const view = renderTfcTutorialView(ownerId, sec);
+  const index = Number.parseInt(interaction.values[0] ?? "0", 10) || 0;
+  const view = renderTutorialView(ownerId, index);
   await interaction.update({ embeds: [view.embed], components: view.components });
   return true;
 }

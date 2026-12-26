@@ -1,15 +1,8 @@
-import dns from "node:dns";
-import net from "node:net";
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import { createPrismaClient } from "@turtle/database";
-
-// Prefer IPv4 and disable Happy Eyeballs in Docker/WSL2 to prevent IPv6 stalls.
-dns.setDefaultResultOrder("ipv4first");
-net.setDefaultAutoSelectFamily(false);
 import { loadEnv } from "./core/env.js";
 import { createStore } from "./core/store.js";
 import type { BotContext } from "./core/types.js";
-import { startTempBanSweeper } from "./modules/moderation/tempban-sweeper.js";
 import { buildModuleRegistry } from "./registry.js";
 
 async function main() {
@@ -21,6 +14,8 @@ async function main() {
   const client = new Client({
     intents: [
       GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.MessageContent,
     ],
   });
 
@@ -32,7 +27,6 @@ async function main() {
     getModules: () => registry.getModules(),
   };
 
-  let tempBanTimer: NodeJS.Timeout | undefined;
   client.once(Events.ClientReady, (readyClient) => {
     console.log(`🐢 The Turtle is online as ${readyClient.user.tag}`);
     console.log(
@@ -41,7 +35,6 @@ async function main() {
         .map((m) => m.id)
         .join(", ")}`,
     );
-    tempBanTimer = startTempBanSweeper(ctx);
   });
 
   client.on(Events.InteractionCreate, (interaction) => {
@@ -54,7 +47,6 @@ async function main() {
 
   const shutdown = async () => {
     console.log("Shutting down The Turtle...");
-    if (tempBanTimer) clearInterval(tempBanTimer);
     client.destroy();
     await store.close();
     await prisma.$disconnect();
@@ -72,3 +64,4 @@ main().catch((err) => {
   console.error("Fatal bot startup error:", err);
   process.exit(1);
 });
+
