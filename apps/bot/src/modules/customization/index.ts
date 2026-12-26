@@ -54,9 +54,10 @@ const settingsCommand: SlashCommand = {
     }
     const ids = [...new Set([...config.spawnChannelIds, channel!.id])];
     await ctx.prisma.guildConfig.update({where:{guildId:interaction.guild.id},data:{spawnChannelIds:ids}});
-    await interaction.reply(`✅ Chat spawns are allowed in <#${channel!.id}>. Use `/settings channel action:Allow all channels` to clear the restriction.`);
+    await interaction.reply(`✅ Chat spawns are allowed in <#${channel!.id}>. Use /settings channel (Allow all channels) to clear the restriction.`);
   },
 };
 
 export const customizationModule: BotModule = { id:"customization", name:"🎨 Customization", description:"Server onboarding and per-server Turtle settings", commands:[settingsCommand] };
+
 
