@@ -32,7 +32,7 @@ function manifestHash(dir) {
 }
 
 function run(cmd, cwd) {
-  console.log(`[launcher] (${path.relative(process.cwd(), cwd) || "."}) $ ${cmd}`);
+  console.log(`🐢 Setup | ${path.basename(cwd)} | ${cmd}`);
   execSync(cmd, { cwd, stdio: "inherit", env: process.env });
 }
 
@@ -53,11 +53,11 @@ function main() {
   loadRootEnv(rootDir);
 
   if (!process.env.DATABASE_URL) {
-    console.error("[launcher] Missing DATABASE_URL! Set it in Bot-Hosting Environment or root .env (e.g. Supabase/Neon Postgres URL).");
+    console.error("🐢 Startup | Missing DATABASE_URL! Set it in Bot-Hosting Environment or root .env (e.g. Supabase/Neon Postgres URL).");
     process.exit(1);
   }
   if (!process.env.DISCORD_TOKEN) {
-    console.error("[launcher] Missing DISCORD_TOKEN! Set it in Bot-Hosting Environment or root .env.");
+    console.error("🐢 Startup | Missing DISCORD_TOKEN! Set it in Bot-Hosting Environment or root .env.");
     process.exit(1);
   }
 
@@ -65,27 +65,38 @@ function main() {
   const rendererDir = path.join(rootDir, "services", "card-renderer");
   const botDir = path.join(rootDir, "apps", "bot");
 
-  ensureDeps(dbDir);
-  run("npx prisma generate", dbDir);
+  const dirs = [dbDir, rendererDir, botDir];
+  for (const dir of dirs) ensureDeps(dir);
+  // Only reuse compiled artifacts for an unmodified, identifiable source tree.
+  let revision = "";
+  try {
+    if (!execSync("git status --porcelain --untracked-files=no", {cwd:rootDir, encoding:"utf8"}).trim()) {
+      revision = execSync("git rev-parse HEAD", {cwd:rootDir, encoding:"utf8"}).trim();
+    }
+  } catch { /* ZIP deployments build normally. */ }
+  const key = [revision,process.version,process.platform,process.arch,...dirs.map(manifestHash)].join(":");
+  const stamp = path.join(botDir,"node_modules",".turtle-build");
+  const reusable = revision && fs.existsSync(stamp) && fs.readFileSync(stamp,"utf8") === key &&
+    dirs.every(dir => fs.existsSync(path.join(dir,"dist","index.js"))) &&
+    fs.existsSync(path.join(dbDir,"node_modules",".prisma","client","index.js"));
+  if (!reusable) run("npx prisma generate", dbDir);
   run("npx prisma db push", dbDir);
-  run("npm run build", dbDir);
-
-  ensureDeps(rendererDir);
-  run("npm run build", rendererDir);
-
-  ensureDeps(botDir);
-  run("npm run build", botDir);
+  if (reusable) console.log("🐢 Build | Using compiled files for this revision");
+  else {
+    for (const dir of dirs) run("npm run build --silent",dir);
+    fs.writeFileSync(stamp,key);
+  }
 
   if (process.env.DEPLOY_COMMANDS_ON_START !== "false") {
     run("npm run deploy", botDir);
   }
 
   if (process.argv.includes("--build-only")) {
-    console.log("[launcher] Build-only complete.");
+    console.log("🐢 Startup | Build-only complete.");
     return;
   }
 
-  console.log("[launcher] Starting The Turtle...");
+  console.log("🐢 Startup | Starting The Turtle...");
   const child = spawn(process.execPath, ["dist/index.js"], {
     cwd: botDir,
     stdio: "inherit",
@@ -99,3 +110,4 @@ function main() {
 }
 
 main();
+

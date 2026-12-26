@@ -54,8 +54,8 @@ export const musicModule: BotModule = {
     const hits = exact ? [exact] : tracks.filter(f => path.parse(f).name.toLowerCase().includes(query));
     const track = hits[0];
     if (!track) {
-      if (!process.env.MUSIC_CATALOG_PATH) {
-        await reply("No matching track in this server. An online playback catalog has not been connected."); return;
+      if (!process.env.MUSIC_CATALOG_PATH && !(await stat(path.join(library,"catalog.json")).catch(() => null)) && !(await stat(path.resolve("../../music-library/catalog.json")).catch(() => null))) {
+        await reply("I could not find that title in the server music library."); return;
       }
       let choices: Recording[];
       try { choices = await catalogMatches(query); }
@@ -98,7 +98,8 @@ type Recording = {provider:string; title:string; file:string};
 const pending = new Map<string,{owner:string;guild:string;choices:Recording[]}>();
 async function catalogMatches(query:string):Promise<Recording[]> {
   // Host-owned index of recordings in an authorized mounted library.
-  const manifest = process.env.MUSIC_CATALOG_PATH;
+  const defaultIndex = path.join(library,"catalog.json");
+  const manifest = process.env.MUSIC_CATALOG_PATH || ((await stat(defaultIndex).catch(() => null)) ? defaultIndex : path.resolve("../../music-library/catalog.json"));
   if (!manifest) return [];
   const rows:unknown = JSON.parse(await readFile(manifest,"utf8"));
   if (!Array.isArray(rows)) throw new Error("Invalid music catalog");
@@ -155,4 +156,5 @@ async function enqueue(guild:Guild,channel:VoiceChannel,filename:string,reply:(c
       if (sessions.get(guild.id) === current) { current.close(); await reply("Could not start playback in voice."); }
     }
   }
+
 

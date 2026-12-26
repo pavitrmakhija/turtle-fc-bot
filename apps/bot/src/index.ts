@@ -41,7 +41,7 @@ async function main() {
   client.once(Events.ClientReady, (readyClient) => {
     console.log(`🐢 The Turtle is online as ${readyClient.user.tag}`);
     console.log(
-      `Loaded modules: ${registry
+      `🐢 Modules | ${registry
         .getModules()
         .map((m) => m.id)
         .join(", ")}`,
@@ -59,7 +59,7 @@ async function main() {
   });
 
   const shutdown = async () => {
-    console.log("Shutting down The Turtle...");
+    console.log("🐢 Shutdown | Disconnecting");
     if (tempBanTimer) clearInterval(tempBanTimer);
     if (lotteryTimer) clearInterval(lotteryTimer);
     client.destroy();
@@ -76,6 +76,7 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("Fatal bot startup error:", err);
+  console.error("🐢 Startup | Failed", err);
   process.exit(1);
 });
+
