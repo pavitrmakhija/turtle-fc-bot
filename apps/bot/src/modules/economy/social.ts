@@ -1,14 +1,16 @@
 import { EmbedBuilder, SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
 import {
+  COOKIE_EMOJI,
   DAILY_COOLDOWN_MS,
   ensureEconomyUser,
   formatRemaining,
   formatTuc,
+  LUCK_EMOJI,
   SOCIAL_COOLDOWN_MS,
+  STREAK_EMOJI,
   trackChecklist,
   TUC_NAME,
-  TUC_SYMBOL,
 } from "./helpers.js";
 
 export const cookieCommand: SlashCommand = {
@@ -34,7 +36,7 @@ export const cookieCommand: SlashCommand = {
     const lastMs = sender.cookieSentAt?.getTime() ?? 0;
     if (lastMs > 0 && now - lastMs < DAILY_COOLDOWN_MS) {
       await interaction.reply({
-        content: `🍪 You already gave your cookie today! Next cookie ready in **${formatRemaining(DAILY_COOLDOWN_MS - (now - lastMs))}**.`,
+        content: `${COOKIE_EMOJI} You already gave your cookie today! Next cookie ready in **${formatRemaining(DAILY_COOLDOWN_MS - (now - lastMs))}**.`,
         ephemeral: true,
       });
       return;
@@ -58,7 +60,7 @@ export const cookieCommand: SlashCommand = {
         new EmbedBuilder()
           .setTitle("🍪 Cookie Delivered!")
           .setColor(0xf59e0b)
-          .setDescription(`<@${interaction.user.id}> gave **${target.username}** a cookie!\nYou got **+50 ${TUC_NAME}** & they got **+100 ${TUC_NAME}**!`),
+          .setDescription(`<@${interaction.user.id}> gave **${target.username}** a ${COOKIE_EMOJI}!\nYou got **+50 ${TUC_NAME}** & they got **+100 ${TUC_NAME}**!`),
       ],
     });
   },
@@ -99,8 +101,8 @@ async function runLuckAction(interaction: ChatInputCommandInteraction, ctx: BotC
 
   const desc =
     mode === "pray"
-      ? `🙏 **${interaction.user.username}** prayed for ${target.id === interaction.user.id ? "themselves" : `<@${target.id}>`}!\n🍀 Luck is now **${updatedTarget.luckPoints}** (+15 ${TUC_NAME} blessing).`
-      : `💀 **${interaction.user.username}** placed a Turtle curse on <@${target.id}>!\n🍀 Their Luck dropped to **${updatedTarget.luckPoints}**.`;
+      ? `🙏 **${interaction.user.username}** prayed for ${target.id === interaction.user.id ? "themselves" : `<@${target.id}>`}!\n${LUCK_EMOJI} Lucky Points: **${updatedTarget.luckPoints}** (+15 ${TUC_NAME} blessing).`
+      : `💀 **${interaction.user.username}** placed a Turtle curse on <@${target.id}>!\n${LUCK_EMOJI} Their Lucky Points dropped to **${updatedTarget.luckPoints}**.`;
 
   await interaction.reply({
     embeds: [
@@ -182,17 +184,17 @@ export const lbCommand: SlashCommand = {
       const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `\`#${idx + 1}\``;
       const val =
         cat === "streak"
-          ? `🔥 **${u.tucDailyStreak}** days`
+          ? `${STREAK_EMOJI} **${u.tucDailyStreak}** days`
           : cat === "cookies"
-            ? `🍪 **${u.cookiesReceived}**`
+            ? `${COOKIE_EMOJI} **${u.cookiesReceived}**`
             : cat === "luck"
-              ? `🍀 **${u.luckPoints}**`
+              ? `${LUCK_EMOJI} **${u.luckPoints}**`
               : formatTuc(u.coins);
       return `${medal} **${u.username}** — ${val}`;
     });
 
     const titleMap: Record<string, string> = {
-      coins: `${TUC_SYMBOL} Richest ${TUC_NAME} Holders`,
+      coins: `🪙 Richest ${TUC_NAME} Holders`,
       streak: "🔥 Highest Daily Streaks",
       cookies: "🍪 Most Cookies Received",
       luck: "🍀 Luckiest Players",
@@ -201,7 +203,7 @@ export const lbCommand: SlashCommand = {
     await interaction.reply({
       embeds: [
         new EmbedBuilder()
-          .setTitle(titleMap[cat] ?? `${TUC_SYMBOL} Leaderboard`)
+          .setTitle(titleMap[cat] ?? `🪙 ${TUC_NAME} Leaderboard`)
           .setColor(0xfacc15)
           .setDescription(lines.join("\n") || "No economy data yet — claim `/daily` to take `#1`!"),
       ],

@@ -1,6 +1,10 @@
 import type { BotContext } from "../../core/types.js";
 
-export const TUC_SYMBOL = "🪙";
+export const TUC_EMOJI = "<a:tuc_coin:1586319478122221661>";
+export const STREAK_EMOJI = "<a:tuc_streak:1586319485457924207>";
+export const COOKIE_EMOJI = "<a:tuc_cookie:1586319494740189218>";
+export const LUCK_EMOJI = "<a:tuc_luck:1586319497810280478>";
+export const TUC_SYMBOL = TUC_EMOJI;
 export const TUC_NAME = "TUC";
 export const MAX_BET = 250_000;
 export const DAILY_COOLDOWN_MS = 24 * 60 * 60 * 1000;

@@ -1,17 +1,20 @@
 import { EmbedBuilder, SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
 import {
+  COOKIE_EMOJI,
   creditTuc,
   DAILY_COOLDOWN_MS,
   debitTuc,
   ensureEconomyUser,
   formatRemaining,
   formatTuc,
+  LUCK_EMOJI,
   resolveBetInput,
+  STREAK_EMOJI,
   STREAK_WINDOW_MS,
   trackChecklist,
+  TUC_EMOJI,
   TUC_NAME,
-  TUC_SYMBOL,
 } from "./helpers.js";
 
 /** Computes the OwO-style daily TUC reward from consecutive streak length. */
@@ -39,14 +42,14 @@ export const cashCommand: SlashCommand = {
 
     const user = await ensureEconomyUser(ctx, target.id, target.username);
     const embed = new EmbedBuilder()
-      .setTitle(`${TUC_SYMBOL} ${target.username}'s TUC Wallet`)
+      .setTitle(`🪙 ${target.username}'s TUC Wallet`)
       .setColor(0xfacc15)
       .setThumbnail(target.displayAvatarURL())
       .addFields(
         { name: "Balance", value: formatTuc(user.coins), inline: true },
-        { name: "Daily Streak", value: `🔥 **${user.tucDailyStreak}** days`, inline: true },
-        { name: "Cookies", value: `🍪 **${user.cookiesReceived}**`, inline: true },
-        { name: "Luck Points", value: `🍀 **${user.luckPoints >= 0 ? `+${user.luckPoints}` : user.luckPoints}**`, inline: true },
+        { name: "Daily Streak", value: `${STREAK_EMOJI} **${user.tucDailyStreak}** days`, inline: true },
+        { name: "Cookies", value: `${COOKIE_EMOJI} **${user.cookiesReceived}**`, inline: true },
+        { name: "Lucky Points", value: `${LUCK_EMOJI} **${user.luckPoints >= 0 ? `+${user.luckPoints}` : user.luckPoints}**`, inline: true },
       )
       .setFooter({ text: "Turtle FC's UwU Currency (TUC) • Earn via /daily, /checklist, /cookie & games!" });
 
@@ -90,12 +93,12 @@ export const dailyCommand: SlashCommand = {
     await trackChecklist(ctx, interaction.user.id, "daily");
 
     const embed = new EmbedBuilder()
-      .setTitle(`${TUC_SYMBOL} Daily ${TUC_NAME} Claimed!`)
+      .setTitle(`🎉 Daily ${TUC_NAME} Claimed!`)
       .setColor(0x22c55e)
       .setDescription(
         `You claimed ${formatTuc(reward)}!\n\n` +
-          `🔥 **Streak:** ${nextStreak} day${nextStreak === 1 ? "" : "s"}\n` +
-          `💰 **New Balance:** ${formatTuc(updated.coins)}`,
+          `${STREAK_EMOJI} **Streak:** ${nextStreak} day${nextStreak === 1 ? "" : "s"}\n` +
+          `${TUC_EMOJI} **New Balance:** ${formatTuc(updated.coins)}`,
       )
       .setFooter({ text: "Claim every 24h to grow your streak bonus up to +1,000 TUC/day!" });
 
