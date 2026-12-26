@@ -1,42 +1,59 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dailyCommand, weeklyCommand } from "../src/modules/football/packs.js";
-import { SHOP_PACKS, getQuicksellValue, buyCommand } from "../src/modules/football/shop.js";
-import {
-  TASK_DEFS,
-  getDailyPeriodKey,
-  getWeeklyPeriodKey,
-} from "../src/modules/football/tasks.js";
+import { scoreBlackjackHand } from "../src/modules/economy/blackjack.js";
+import { evaluateSlotSpin } from "../src/modules/economy/gambling.js";
+import { MAX_BET, resolveBetInput } from "../src/modules/economy/helpers.js";
+import { pickWeightedLotteryWinner } from "../src/modules/economy/lottery.js";
+import { computeMinesMultiplier } from "../src/modules/economy/mines.js";
+import { calculateDailyTucReward } from "../src/modules/economy/wallet.js";
 
-test("SHOP_PACKS includes silver, gold, rare, and ultra_rare with increased ascending prices", () => {
-  assert.equal(SHOP_PACKS.silver.price, 750);
-  assert.equal(SHOP_PACKS.gold.price, 1800);
-  assert.equal(SHOP_PACKS.rare.price, 3500);
-  assert.equal(SHOP_PACKS.ultra_rare.price, 7500);
-  assert.ok(SHOP_PACKS.silver.price < SHOP_PACKS.gold.price);
-  assert.ok(SHOP_PACKS.gold.price < SHOP_PACKS.rare.price);
-  assert.ok(SHOP_PACKS.rare.price < SHOP_PACKS.ultra_rare.price);
-  assert.equal(SHOP_PACKS.ultra_rare.managerChance, 1.0);
-
-  const buyJson = buyCommand.toJSON();
-  const choices = (buyJson.options?.[0] as { choices?: Array<{ name: string }> })?.choices ?? [];
-  assert.ok(choices.some((c) => c.name.includes("7,500 Coins")));
-  assert.match(dailyCommand.description, /1 footballer/);
-  assert.match(weeklyCommand.description, /1 guaranteed Gold\+ footballer/);
+test("resolveBetInput parses numeric, k/m, half, and all bets within 250k OwO cap", () => {
+  assert.deepEqual(resolveBetInput("500", 1_000), { ok: true, bet: 500 });
+  assert.deepEqual(resolveBetInput("2.5k", 5_000), { ok: true, bet: 2_500 });
+  assert.deepEqual(resolveBetInput("half", 1_001), { ok: true, bet: 500 });
+  assert.deepEqual(resolveBetInput("all", 900_000), { ok: true, bet: MAX_BET });
+  assert.equal(resolveBetInput("300k", 900_000).ok, false);
+  assert.equal(resolveBetInput("500", 100).ok, false);
 });
 
-test("getQuicksellValue scales by player overall rating", () => {
-  assert.equal(getQuicksellValue(95), 500);
-  assert.equal(getQuicksellValue(90), 300);
-  assert.equal(getQuicksellValue(86), 180);
-  assert.equal(getQuicksellValue(81), 100);
-  assert.equal(getQuicksellValue(74), 50);
+test("calculateDailyTucReward scales streak bonus cleanly up to 20 days", () => {
+  assert.equal(calculateDailyTucReward(1), 250);
+  assert.equal(calculateDailyTucReward(5), 450);
+  assert.equal(calculateDailyTucReward(25), 1250);
 });
 
-test("task period keys and definitions cover daily and weekly tasks", () => {
-  const sample = new Date("2026-12-14T12:00:00Z");
-  assert.equal(getDailyPeriodKey(sample), "2026-12-14");
-  assert.match(getWeeklyPeriodKey(sample), /^2026-W\d{2}$/);
-  assert.equal(TASK_DEFS.filter((t) => t.cadence === "DAILY").length, 4);
-  assert.equal(TASK_DEFS.filter((t) => t.cadence === "WEEKLY").length, 4);
+test("evaluateSlotSpin awards 10x turtle jackpot, diamond 5x, and 1x pair saves", () => {
+  assert.equal(evaluateSlotSpin(["🐢", "🐢", "🐢"], 100).payout, 1000);
+  assert.equal(evaluateSlotSpin(["💎", "💎", "💎"], 100).payout, 500);
+  assert.equal(evaluateSlotSpin(["🍒", "🐢", "🐢"], 100).payout, 100);
+  assert.equal(evaluateSlotSpin(["🍒", "🔔", "🍀"], 100).payout, 0);
+});
+
+test("scoreBlackjackHand handles soft Aces cleanly without false bust", () => {
+  assert.equal(scoreBlackjackHand([{ rank: "A", suit: "♠" }, { rank: "K", suit: "♥" }]), 21);
+  assert.equal(
+    scoreBlackjackHand([
+      { rank: "A", suit: "♠" },
+      { rank: "9", suit: "♦" },
+      { rank: "5", suit: "♣" },
+    ]),
+    15,
+  );
+});
+
+test("computeMinesMultiplier climbs strictly as safe tiles are revealed", () => {
+  const m1 = computeMinesMultiplier(1, 4);
+  const m2 = computeMinesMultiplier(2, 4);
+  const m3 = computeMinesMultiplier(3, 4);
+  assert.ok(m1 >= 1.05 && m2 > m1 && m3 > m2);
+});
+
+test("pickWeightedLotteryWinner selects from ticket holders and sums total pot", () => {
+  const res = pickWeightedLotteryWinner([
+    { userId: "u1", username: "Alice", amount: 500 },
+    { userId: "u2", username: "Bob", amount: 1500 },
+  ]);
+  assert.ok(res !== null);
+  assert.equal(res.totalPot, 2000);
+  assert.ok(res.userId === "u1" || res.userId === "u2");
 });

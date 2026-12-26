@@ -1,5 +1,6 @@
 import { ModuleRegistry } from "./core/module-registry.js";
 import { coreModule } from "./modules/core/index.js";
+import { economyModule } from "./modules/economy/index.js";
 import { moderationModule } from "./modules/moderation/index.js";
 
 // Hidden on disk for future phases / sections (re-register here when enabled):
@@ -14,6 +15,7 @@ export function buildModuleRegistry(): ModuleRegistry {
   const registry = new ModuleRegistry();
   registry.register(coreModule);
   registry.register(moderationModule);
+  registry.register(economyModule);
   // Shiro can register musicModule cleanly right here once ready.
   return registry;
 }

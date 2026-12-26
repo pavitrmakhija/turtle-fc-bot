@@ -60,6 +60,12 @@ model User {
   coins           Int          @default(0)
   dailyClaimedAt  DateTime?
   weeklyClaimedAt DateTime?
+  tucDailyStreak  Int          @default(0)
+  tucDailyAt      DateTime?
+  cookieSentAt    DateTime?
+  cookiesReceived Int          @default(0)
+  prayCursedAt    DateTime?
+  luckPoints      Int          @default(0)
   wins            Int          @default(0)
   losses          Int          @default(0)
   draws           Int          @default(0)
@@ -347,4 +353,23 @@ model UserTaskProgress {
 
   @@unique([userId, taskKey, periodKey])
   @@index([userId, periodKey])
+}
+
+model LotteryTicket {
+  id        String   @id @default(cuid())
+  roundKey  String
+  userId    String
+  username  String
+  amount    Int
+  createdAt DateTime @default(now())
+
+  @@index([roundKey, userId])
+}
+
+model LotteryDraw {
+  roundKey       String   @id
+  winnerId       String?
+  winnerUsername String?
+  totalPot       Int
+  drawnAt        DateTime @default(now())
 }

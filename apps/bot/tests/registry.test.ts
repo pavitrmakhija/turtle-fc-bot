@@ -8,13 +8,16 @@ import {
   parseDurationSeconds,
 } from "../src/modules/moderation/helpers.js";
 
-test("buildModuleRegistry exposes only core and moderation while keeping old modes hidden", () => {
+test("buildModuleRegistry exposes core, moderation, and economy while keeping legacy modes hidden", () => {
   const registry = buildModuleRegistry();
   const moduleIds = registry.getModules().map((m) => m.id);
-  assert.deepEqual(moduleIds, ["core", "moderation"]);
+  assert.deepEqual(moduleIds, ["core", "moderation", "economy"]);
 
   const modMod = registry.getModules().find((m) => m.id === "moderation")!;
   assert.equal(modMod.name, "🛡️ Moderation");
+
+  const econMod = registry.getModules().find((m) => m.id === "economy")!;
+  assert.equal(econMod.name, "🪙 Economy (TUC)");
 
   const names = new Set(registry.getCommandJSON().map((c) => c.name));
   assert.ok(names.has("tfc"));
@@ -29,7 +32,14 @@ test("buildModuleRegistry exposes only core and moderation while keeping old mod
     assert.ok(names.has(modCmd), `Missing moderation command: ${modCmd}`);
   }
 
-  for (const hidden of ["daily", "weekly", "cards", "duel", "tactics", "proclub", "admin"]) {
+  for (const econCmd of [
+    "cash", "daily", "give", "cookie", "pray", "curse", "checklist", "lb",
+    "coinflip", "bj", "slots", "lottery", "highlow", "mines",
+  ]) {
+    assert.ok(names.has(econCmd), `Missing economy command: ${econCmd}`);
+  }
+
+  for (const hidden of ["weekly", "cards", "duel", "tactics", "proclub", "admin"]) {
     assert.equal(names.has(hidden), false, `Expected hidden command to not be exposed: ${hidden}`);
   }
 });
@@ -60,8 +70,9 @@ test("/tfc tutorial renders 5-section overview and clickable Moderation command 
     ["mod", 0],
     ["mod", 1],
     ["mod", 2],
+    ["econ", 0],
+    ["econ", 1],
     ["music", undefined],
-    ["economy", undefined],
     ["ftbl", undefined],
     ["others", undefined],
   ] as const) {
@@ -71,6 +82,11 @@ test("/tfc tutorial renders 5-section overview and clickable Moderation command 
     );
     assert.equal(new Set(ids).size, ids.length, `Duplicate custom_id in ${key}:${page ?? ""}`);
   }
+
+  const econ0 = renderTfcTutorialView("u1", "econ", 0);
+  const econ1 = renderTfcTutorialView("u1", "econ", 1);
+  assert.ok(econ0.embed.data.fields!.some((f) => f.name.includes("/cash")));
+  assert.ok(econ1.embed.data.fields!.some((f) => f.name.includes("/bj")));
 });
 
 test("moderation duration parser parses seconds, minutes, hours, days, and weeks safely", () => {

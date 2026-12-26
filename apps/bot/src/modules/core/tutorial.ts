@@ -8,7 +8,34 @@ import {
 } from "discord.js";
 import type { SlashCommand } from "../../core/types.js";
 
-type SectionKey = "overview" | "music" | "economy" | "ftbl" | "others";
+type SectionKey = "overview" | "music" | "ftbl" | "others";
+
+const ECON_PAGES = [
+  {
+    title: "🪙 Economy (TUC) — Wallet, Daily & Social (1/2)",
+    description: "Turtle FC's UwU Currency (**TUC**) — OwO-style wallet, daily streaks, gifts & quests.",
+    fields: [
+      { name: "/cash [@user]", value: "Inspect your **TUC** balance, daily streak, cookies received & luck points." },
+      { name: "/daily", value: "Claim daily **TUC** (`250` base + `+50`/streak day up to `+1,000` bonus!)." },
+      { name: "/give @user <amount>", value: "Send **TUC** (`500`, `10k`, `half`, `all`) safely to another user." },
+      { name: "/cookie @user", value: "Share a daily cookie (`+50 TUC` you, `+100 TUC` them + cookie tally)." },
+      { name: "/pray [@user]  •  /curse @user", value: "Bless (+1 Luck, `+15 TUC`) or playfully curse (-1 Luck) someone every 5m." },
+      { name: "/checklist  •  /lb [category]", value: "Track daily OwO-style quests for bonus TUC & browse Top 10 leaderboards." },
+    ],
+  },
+  {
+    title: "🪙 Economy (TUC) — OwO Betting Games (2/2)",
+    description: "Risk your **TUC** up to `250,000 TUC` per bet! Supports `all`, `half`, `10k`.",
+    fields: [
+      { name: "/coinflip <amount> [heads|tails]", value: "50/50 double-or-nothing coin flip (**2x** payout + Flip Again button)." },
+      { name: "/bj <amount>", value: "Full interactive **Blackjack** (Hit, Stand, Double Down, Natural **2.5x**)." },
+      { name: "/slots <amount>", value: "Spin 3 weighted OwO reels — match `🐢 🐢 🐢` for the **10x Jackpot**!" },
+      { name: "/highlow <amount>", value: "Guess if the hidden number (`1–100`) is Higher (`1.8x`), Lower (`1.8x`), or Same (**5x**)." },
+      { name: "/mines <amount> [bombs]", value: "Interactive 4x4 grid with `3–10` bombs — tap 💎 tiles & Cash Out anytime!" },
+      { name: "/lottery [amount]", value: "Enter the daily UTC jackpot pool — winner takes 100% of the pot via DM." },
+    ],
+  },
+];
 
 const MOD_PAGES = [
   {
@@ -48,7 +75,7 @@ const MOD_PAGES = [
   },
 ];
 
-function buildSectionRows(ownerId: string, active: SectionKey | "mod", modPage?: number) {
+function buildSectionRows(ownerId: string, active: SectionKey | "mod" | "econ", subPage?: number) {
   const row1 = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(`core:tfctut:top:${ownerId}:mod`)
@@ -61,10 +88,10 @@ function buildSectionRows(ownerId: string, active: SectionKey | "mod", modPage?:
       .setEmoji("🎵")
       .setStyle(active === "music" ? ButtonStyle.Success : ButtonStyle.Secondary),
     new ButtonBuilder()
-      .setCustomId(`core:tfctut:sec:${ownerId}:economy`)
+      .setCustomId(`core:tfctut:top:${ownerId}:econ`)
       .setLabel("Economy")
       .setEmoji("🪙")
-      .setStyle(active === "economy" ? ButtonStyle.Success : ButtonStyle.Secondary),
+      .setStyle(active === "econ" ? ButtonStyle.Success : ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId(`core:tfctut:sec:${ownerId}:ftbl`)
       .setLabel("FTBL")
@@ -78,7 +105,7 @@ function buildSectionRows(ownerId: string, active: SectionKey | "mod", modPage?:
   );
 
   if (active === "mod") {
-    const pageIdx = modPage ?? 0;
+    const pageIdx = subPage ?? 0;
     const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
         .setCustomId(`core:tfctut:sec:${ownerId}:overview`)
@@ -100,6 +127,25 @@ function buildSectionRows(ownerId: string, active: SectionKey | "mod", modPage?:
     return [row1, row2];
   }
 
+  if (active === "econ") {
+    const pageIdx = subPage ?? 0;
+    const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`core:tfctut:sec:${ownerId}:overview`)
+        .setLabel("◀ Overview")
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId(`core:tfctut:econ:${ownerId}:0`)
+        .setLabel("Wallet & Social (8)")
+        .setStyle(pageIdx === 0 ? ButtonStyle.Success : ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId(`core:tfctut:econ:${ownerId}:1`)
+        .setLabel("Betting & Games (6)")
+        .setStyle(pageIdx === 1 ? ButtonStyle.Success : ButtonStyle.Secondary),
+    );
+    return [row1, row2];
+  }
+
   if (active !== "overview") {
     const backRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
@@ -113,9 +159,9 @@ function buildSectionRows(ownerId: string, active: SectionKey | "mod", modPage?:
   return [row1];
 }
 
-export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mod", modPage = 0) {
+export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mod" | "econ", subPage = 0) {
   if (viewKey === "mod") {
-    const safePage = Math.max(0, Math.min(MOD_PAGES.length - 1, modPage));
+    const safePage = Math.max(0, Math.min(MOD_PAGES.length - 1, subPage));
     const page = MOD_PAGES[safePage]!;
     const embed = new EmbedBuilder()
       .setTitle(page.title)
@@ -126,6 +172,18 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
     return { embed, components: buildSectionRows(ownerId, "mod", safePage) };
   }
 
+  if (viewKey === "econ") {
+    const safePage = Math.max(0, Math.min(ECON_PAGES.length - 1, subPage));
+    const page = ECON_PAGES[safePage]!;
+    const embed = new EmbedBuilder()
+      .setTitle(page.title)
+      .setColor(0xfacc15)
+      .setDescription(page.description)
+      .addFields(...page.fields)
+      .setFooter({ text: "Turtle FC's UwU Currency (TUC) • Max bet 250,000 TUC" });
+    return { embed, components: buildSectionRows(ownerId, "econ", safePage) };
+  }
+
   const embeds: Record<SectionKey, EmbedBuilder> = {
     overview: new EmbedBuilder()
       .setTitle("🐢 Turtle FC (TFC) — Bot Guide")
@@ -134,19 +192,15 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
         "Welcome to **The Turtle**! Click any section button below to explore its commands:\n\n" +
           "• **🛡️ Moderation** *(Live)* — Complete Dyno-inspired server moderation, warnings, tempbans, roles, locks & audit logs.\n" +
           "• **🎵 Music** *(In Development by Shiro)* — Voice playback, queues & playlists.\n" +
-          "• **🪙 Economy** *(Coming Soon)* — Server currency, shop, daily streaks & progression.\n" +
+          "• **🪙 Economy (TUC)** *(Live)* — OwO-style **TUC** currency, daily streaks, cookies, quests, coinflip, blackjack, slots, highlow, mines & lottery!\n" +
           "• **⚽ FTBL** *(Coming Soon)* — Complete football section: player cards, packs, squads, duels & league play.\n" +
           "• **🎮 Others** *(Coming Soon)* — Mini-games, community fun & utilities.",
       )
-      .setFooter({ text: "Click 🛡️ Moderation below to view all moderation commands" }),
+      .setFooter({ text: "Click 🛡️ Moderation or 🪙 Economy below to browse live commands" }),
     music: new EmbedBuilder()
       .setTitle("🎵 Music Section")
       .setColor(0x38bdf8)
       .setDescription("Currently being built by **Shiro** — voice channel playback, track queues, skip/pause/loop & playlists will appear here soon!"),
-    economy: new EmbedBuilder()
-      .setTitle("🪙 Economy Section")
-      .setColor(0xfacc15)
-      .setDescription("Server wallets, daily/weekly rewards, shops, and progression systems will unlock here in a future update."),
     ftbl: new EmbedBuilder()
       .setTitle("⚽ FTBL Section")
       .setColor(0x22c55e)
@@ -187,15 +241,15 @@ export async function handleTfcTutorialButton(interaction: ButtonInteraction): P
     return true;
   }
 
-  if (kind === "top" && arg === "mod") {
-    const view = renderTfcTutorialView(ownerId, "mod", 0);
+  if (kind === "top" && (arg === "mod" || arg === "econ")) {
+    const view = renderTfcTutorialView(ownerId, arg, 0);
     await interaction.update({ embeds: [view.embed], components: view.components });
     return true;
   }
 
-  if (kind === "mod") {
+  if (kind === "mod" || kind === "econ") {
     const page = Number.parseInt(arg ?? "0", 10) || 0;
-    const view = renderTfcTutorialView(ownerId, "mod", page);
+    const view = renderTfcTutorialView(ownerId, kind, page);
     await interaction.update({ embeds: [view.embed], components: view.components });
     return true;
   }
