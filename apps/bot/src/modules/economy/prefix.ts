@@ -43,14 +43,21 @@ const TUC_ALIAS_MAP: Record<string, string> = {
   lotto: "lottery",
 };
 
-/** Parses `tuc <command> [args...]` prefix invocations cleanly. */
+/** Parses `tuc <command>` or `t!<command>` prefix invocations cleanly. */
 export function parseTucPrefixInvocation(
   content: string,
 ): { command: string; args: string[] } | null {
   const trimmed = content.trim();
-  if (!/^tuc(?:\s+|$)/i.test(trimmed)) return null;
-  const rest = trimmed.replace(/^tuc\s*/i, "").trim();
-  if (!rest) return { command: "balance", args: [] };
+  let rest: string;
+  if (/^t!/i.test(trimmed)) {
+    rest = trimmed.slice(2).trim();
+    if (!rest) return null;
+  } else if (/^tuc(?:\s+|$)/i.test(trimmed)) {
+    rest = trimmed.replace(/^tuc\s*/i, "").trim();
+    if (!rest) return { command: "balance", args: [] };
+  } else {
+    return null;
+  }
 
   const tokens = rest.split(/\s+/);
   const rawCmd = (tokens[0] ?? "").toLowerCase();

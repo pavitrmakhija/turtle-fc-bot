@@ -88,7 +88,8 @@ test("/tfc tutorial renders 5-section overview and clickable Moderation command 
   const econ0 = renderTfcTutorialView("u1", "econ", 0);
   const econ1 = renderTfcTutorialView("u1", "econ", 1);
   assert.ok((econ0.embed.data.description ?? "").includes("/balance"));
-  assert.ok((econ0.embed.data.description ?? "").includes("tuc bal"));
+  assert.ok((econ0.embed.data.description ?? "").includes("t!bal"));
+  assert.ok((econ0.embed.data.description ?? "").includes("`tuc`"));
   assert.ok((econ1.embed.data.description ?? "").includes("/bj"));
 
   // All 21 themed aliases parse cleanly with -m or @Bot mention, while slash commands stay OG-only.

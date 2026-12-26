@@ -14,24 +14,24 @@ const ECON_PAGES = [
   {
     title: "🪙 Economy (TUC) — Wallet & Social (1/2)",
     description:
-      "Turtle FC's UwU Currency (**TUC**) · Prefix: **`tuc <cmd>`**\n\n" +
-      "`/balance [@user]` · `tuc bal` — Balance, streak, cookies & luck\n" +
-      "`/daily` · `tuc daily` — Daily **TUC** (`250` + streak bonus)\n" +
-      "`/give @user <amt>` · `tuc give` — Transfer **TUC** (`10k`, `half`, `all`)\n" +
-      "`/cookie @user` · `tuc cookie` — Cookie (`+50` you / `+100` them)\n" +
-      "`/pray` / `/curse` · `tuc pray` — `+1` / `-1` Lucky Points (`5m`)\n" +
-      "`/checklist` · `tuc cl` · `tuc lb` — Quests & Top 10 rankings",
+      "Turtle FC's UwU Currency (**TUC**) · Prefix: **`tuc`** or **`t!`**\n\n" +
+      "`/balance [@user]` · `t!bal` — Balance, streak, cookies & luck\n" +
+      "`/daily` · `t!daily` — Daily **TUC** (`250` + streak bonus)\n" +
+      "`/give @user <amt>` · `t!give` — Transfer **TUC** (`10k`, `half`, `all`)\n" +
+      "`/cookie @user` · `t!cookie` — Cookie (`+50` you / `+100` them)\n" +
+      "`/pray` / `/curse` · `t!pray` — `+1` / `-1` Lucky Points (`5m`)\n" +
+      "`/checklist` · `t!cl` · `t!lb` — Quests & Top 10 rankings",
   },
   {
     title: "🎲 Economy (TUC) — Betting & Games (2/2)",
     description:
-      "Prefix: **`tuc <game> <amt>`** · Cap `250k TUC` (`all`, `half`, `10k`)\n\n" +
-      "`/coinflip` · `tuc cf 500 h` — 50/50 double or nothing (**2x**)\n" +
-      "`/bj` · `tuc bj 1k` — Blackjack vs Dealer (Natural **2.5x**)\n" +
-      "`/slots` · `tuc slots 500` — 3-reel slots (`🐢🐢🐢` = **10x**)\n" +
-      "`/highlow` · `tuc hl 500` — Higher/Lower (`1.8x`) or Same (**5x**)\n" +
-      "`/mines` · `tuc mines 500 4` — 4x4 gem board with Cash Out\n" +
-      "`/lottery` · `tuc lottery 100` — Daily UTC jackpot at `00:00`",
+      "Prefix: **`tuc`** or **`t!`** · Cap `250k TUC` (`all`, `half`, `10k`)\n\n" +
+      "`/coinflip` · `t!cf 500 h` — 50/50 double or nothing (**2x**)\n" +
+      "`/bj` · `t!bj 1k` — Blackjack vs Dealer (Natural **2.5x**)\n" +
+      "`/slots` · `t!slots 500` — 3-reel spinning slots (**10x**)\n" +
+      "`/highlow` · `t!hl 500` — Higher/Lower (`1.8x`) or Same (**5x**)\n" +
+      "`/mines` · `t!mines 500 4` — 4x4 gem board with Cash Out\n" +
+      "`/lottery` · `t!lottery 100` — Daily UTC jackpot at `00:00`",
   },
 ];
 
