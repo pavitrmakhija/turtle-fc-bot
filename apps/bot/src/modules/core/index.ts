@@ -1,11 +1,15 @@
 import axios from "axios";
 import { EmbedBuilder, SlashCommandBuilder } from "discord.js";
 import type { BotModule, SlashCommand } from "../../core/types.js";
-import { handleTfcTutorialButton, tfcCommand } from "./tutorial.js";
+import {
+  handleTutorialButton,
+  handleTutorialSelect,
+  tutorialCommand,
+} from "./tutorial.js";
 
 const helpCommand: SlashCommand = {
   name: "help",
-  description: "Show all active commands in The Turtle",
+  description: "Show all modes and commands available in The Turtle",
   moduleId: "core",
   toJSON() {
     return new SlashCommandBuilder()
@@ -17,7 +21,9 @@ const helpCommand: SlashCommand = {
     const embed = new EmbedBuilder()
       .setTitle("🐢 The Turtle — Command Guide")
       .setColor(0x2ecc71)
-      .setDescription("Run `/tfc tutorial` for the interactive guide across Moderation, Music, Economy, FTBL, and Others!");
+      .setDescription(
+        "Modular Discord football bot with **Turtle Dex**, **Stadium Duels (`1v1`–`5v5`)**, **Turtle Tactics**, and **Pro Clubs**.\nRun `/tutorial` for an interactive walkthrough menu!",
+      );
 
     for (const mod of ctx.getModules()) {
       if (mod.commands.length === 0) continue;
@@ -44,7 +50,7 @@ const helpCommand: SlashCommand = {
 
 const pingCommand: SlashCommand = {
   name: "ping",
-  description: "Check bot WebSocket latency",
+  description: "Check bot latency and Go match-engine status",
   moduleId: "core",
   toJSON() {
     return new SlashCommandBuilder()
@@ -53,22 +59,18 @@ const pingCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction, ctx) {
-    const t0 = Date.now();
-    await interaction.deferReply({ ephemeral: true });
-    const apiMs = Date.now() - t0;
-
-    const engStart = Date.now();
-    let engineStatus = "Standby";
+    const start = Date.now();
+    let engineStatus = "🔴 Offline";
     try {
-      const res = await axios.get(`${ctx.env.matchEngineUrl}/health`, { timeout: 300 });
-      if (res.status === 200) engineStatus = `🟢 Ready (${Date.now() - engStart}ms)`;
+      const res = await axios.get(`${ctx.env.matchEngineUrl}/health`, { timeout: 2000 });
+      if (res.status === 200) engineStatus = `🟢 Online (${Date.now() - start}ms)`;
     } catch {
-      engineStatus = "Standby";
+      engineStatus = "🔴 Offline";
     }
 
-    const wsPing = ctx.client.ws.ping >= 0 ? `${ctx.client.ws.ping}ms` : "Warming up";
-    await interaction.editReply({
-      content: `🐢 **Pong!** API: \`${apiMs}ms\` | WebSocket: \`${wsPing}\` | Engine: ${engineStatus}`,
+    await interaction.reply({
+      content: `🐢 **Pong!** WebSocket: \`${ctx.client.ws.ping}ms\` | Match Engine: ${engineStatus}`,
+      ephemeral: true,
     });
   },
 };
@@ -76,9 +78,12 @@ const pingCommand: SlashCommand = {
 export const coreModule: BotModule = {
   id: "core",
   name: "🐢 Core",
-  description: "Bot guide (/tfc tutorial), command list, and latency check",
-  commands: [tfcCommand, helpCommand, pingCommand],
+  description: "Bot status, interactive tutorial, and multi-mode command directory",
+  commands: [tutorialCommand, helpCommand, pingCommand],
   async onButton(interaction) {
-    return handleTfcTutorialButton(interaction);
+    return handleTutorialButton(interaction);
+  },
+  async onStringSelect(interaction) {
+    return handleTutorialSelect(interaction);
   },
 };
