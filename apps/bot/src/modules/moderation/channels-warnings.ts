@@ -9,7 +9,7 @@ import {
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
 import { descWithAlias } from "./aliases.js";
-import { checkBotPermission, formatDuration, modInvFromInteraction, type ModInvocation, recordModCase } from "./helpers.js";
+import { checkBotPermission, formatDuration, modInvDeferred, type ModInvocation, recordModCase } from "./helpers.js";
 
 /** Shared bulk purge handler used by /purge and -m shred/@Bot shred. */
 export async function runPurge(ctx: BotContext, inv: ModInvocation, amount: number, filterUser?: User | null) {
@@ -143,10 +143,9 @@ export const purgeCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
-    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
-    await interaction.deferReply({ ephemeral: true });
-    await runPurge(ctx, { ...inv, reply: (p) => interaction.editReply(p) }, interaction.options.getInteger("amount", true), interaction.options.getUser("user"));
+    const inv = await modInvDeferred(interaction, true);
+    if (!inv) return;
+    await runPurge(ctx, inv, interaction.options.getInteger("amount", true), interaction.options.getUser("user"));
   },
 };
 
@@ -163,7 +162,7 @@ export const caseCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
+    const inv = await modInvDeferred(interaction, true);
     if (!inv) return;
     await runCase(ctx, inv, interaction.options.getInteger("case_id", true));
   },
@@ -182,7 +181,7 @@ export const modlogsCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
+    const inv = await modInvDeferred(interaction, true);
     if (!inv) return;
     await runModlogs(ctx, inv, interaction.options.getUser("user", true));
   },
@@ -202,7 +201,7 @@ export const reasonCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
+    const inv = await modInvDeferred(interaction, true);
     if (!inv) return;
     await runReason(ctx, inv, interaction.options.getInteger("case_id", true), interaction.options.getString("reason", true));
   },
@@ -227,7 +226,7 @@ export const modlogCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
+    const inv = await modInvDeferred(interaction, true);
     if (!inv) return;
     await runModlog(ctx, inv, interaction.options.getChannel("channel")?.id ?? null);
   },

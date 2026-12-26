@@ -8,7 +8,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, ensureEconomyUser, formatTuc, getUtcDateKey, TUC_NAME } from "./helpers.js";
+import { creditTuc, ensureEconomyUser, formatTuc, getUtcDateKey, replySafe, TUC_NAME, updateSafe } from "./helpers.js";
 
 export interface EconChecklistTask {
   key: "daily" | "cookie" | "social" | "gamble" | "win_bet";
@@ -83,8 +83,9 @@ export const checklistCommand: SlashCommand = {
     return new SlashCommandBuilder().setName(this.name).setDescription(this.description).toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
+    await interaction.deferReply();
     const view = await buildChecklistView(ctx, interaction.user.id, interaction.user.username);
-    await interaction.reply({ embeds: [view.embed], components: view.components });
+    await replySafe(interaction, { embeds: [view.embed], components: view.components });
   },
 };
 
@@ -97,6 +98,7 @@ export async function handleChecklistButton(interaction: ButtonInteraction, ctx:
     return true;
   }
 
+  await interaction.deferUpdate();
   const periodKey = getUtcDateKey();
   const rows = await ctx.prisma.userTaskProgress.findMany({ where: { userId: ownerId, periodKey } });
   const byKey = new Map(rows.map((r) => [r.taskKey, r]));
@@ -136,7 +138,7 @@ export async function handleChecklistButton(interaction: ButtonInteraction, ctx:
   }
 
   const view = await buildChecklistView(ctx, ownerId, interaction.user.username);
-  await interaction.update({ embeds: [view.embed], components: view.components });
+  await updateSafe(interaction, { embeds: [view.embed], components: view.components });
   if (payout > 0) {
     await interaction.followUp({ content: `🎁 Claimed ${formatTuc(payout)} from your daily checklist!`, ephemeral: true });
   }

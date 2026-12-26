@@ -11,7 +11,7 @@ import {
   checkBotPermission,
   formatDuration,
   MAX_TEMPBAN_SECONDS,
-  modInvFromInteraction,
+  modInvDeferred,
   type ModInvocation,
   notifyUserDm,
   parseDurationSeconds,
@@ -165,8 +165,8 @@ export const kickCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
-    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    const inv = await modInvDeferred(interaction);
+    if (!inv) return;
     await runKick(ctx, inv, interaction.options.getUser("user", true), interaction.options.getString("reason") ?? undefined);
   },
 };
@@ -188,8 +188,8 @@ export const banCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
-    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    const inv = await modInvDeferred(interaction);
+    if (!inv) return;
     await runBan(
       ctx,
       inv,
@@ -217,8 +217,8 @@ export const softbanCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
-    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    const inv = await modInvDeferred(interaction);
+    if (!inv) return;
     await runSoftban(
       ctx,
       inv,
@@ -244,8 +244,8 @@ export const tempbanCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
-    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    const inv = await modInvDeferred(interaction);
+    if (!inv) return;
     await runTempban(
       ctx,
       inv,
@@ -270,8 +270,8 @@ export const unbanCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
-    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    const inv = await modInvDeferred(interaction);
+    if (!inv) return;
     await runUnban(ctx, inv, interaction.options.getString("user_id", true), interaction.options.getString("reason") ?? undefined);
   },
 };

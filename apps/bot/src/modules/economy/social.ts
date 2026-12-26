@@ -7,6 +7,7 @@ import {
   formatRemaining,
   formatTuc,
   LUCK_EMOJI,
+  replySafe,
   SOCIAL_COOLDOWN_MS,
   STREAK_EMOJI,
   trackChecklist,
@@ -31,13 +32,13 @@ export const cookieCommand: SlashCommand = {
       return;
     }
 
+    await interaction.deferReply();
     const sender = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
     const now = Date.now();
     const lastMs = sender.cookieSentAt?.getTime() ?? 0;
     if (lastMs > 0 && now - lastMs < DAILY_COOLDOWN_MS) {
-      await interaction.reply({
+      await replySafe(interaction, {
         content: `${COOKIE_EMOJI} You already gave your cookie today! Next cookie ready in **${formatRemaining(DAILY_COOLDOWN_MS - (now - lastMs))}**.`,
-        ephemeral: true,
       });
       return;
     }
@@ -53,9 +54,9 @@ export const cookieCommand: SlashCommand = {
         data: { coins: { increment: 100 }, cookiesReceived: { increment: 1 } },
       }),
     ]);
-    await trackChecklist(ctx, interaction.user.id, "cookie");
+    trackChecklist(ctx, interaction.user.id, "cookie");
 
-    await interaction.reply({
+    await replySafe(interaction, {
       embeds: [
         new EmbedBuilder()
           .setTitle("🍪 Cookie Delivered!")
@@ -77,13 +78,13 @@ async function runLuckAction(interaction: ChatInputCommandInteraction, ctx: BotC
     return;
   }
 
+  await interaction.deferReply();
   const actor = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
   const now = Date.now();
   const lastMs = actor.prayCursedAt?.getTime() ?? 0;
   if (lastMs > 0 && now - lastMs < SOCIAL_COOLDOWN_MS) {
-    await interaction.reply({
+    await replySafe(interaction, {
       content: `🔮 Cooldown active — try again in **${formatRemaining(SOCIAL_COOLDOWN_MS - (now - lastMs))}**.`,
-      ephemeral: true,
     });
     return;
   }
@@ -97,14 +98,14 @@ async function runLuckAction(interaction: ChatInputCommandInteraction, ctx: BotC
     where: { id: target.id },
     data: { luckPoints: { increment: mode === "pray" ? 1 : -1 } },
   });
-  await trackChecklist(ctx, interaction.user.id, "social");
+  trackChecklist(ctx, interaction.user.id, "social");
 
   const desc =
     mode === "pray"
       ? `🙏 **${interaction.user.username}** prayed for ${target.id === interaction.user.id ? "themselves" : `<@${target.id}>`}!\n${LUCK_EMOJI} Lucky Points: **${updatedTarget.luckPoints}** (+15 ${TUC_NAME} blessing).`
       : `💀 **${interaction.user.username}** placed a Turtle curse on <@${target.id}>!\n${LUCK_EMOJI} Their Lucky Points dropped to **${updatedTarget.luckPoints}**.`;
 
-  await interaction.reply({
+  await replySafe(interaction, {
     embeds: [
       new EmbedBuilder()
         .setTitle(mode === "pray" ? "🙏 Turtle Shrine Prayer" : "💀 Turtle Hex!")
@@ -169,6 +170,7 @@ export const lbCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
+    await interaction.deferReply();
     const cat = interaction.options.getString("category") ?? "coins";
     const orderBy =
       cat === "streak"
@@ -200,7 +202,7 @@ export const lbCommand: SlashCommand = {
       luck: "🍀 Luckiest Players",
     };
 
-    await interaction.reply({
+    await replySafe(interaction, {
       embeds: [
         new EmbedBuilder()
           .setTitle(titleMap[cat] ?? `🪙 ${TUC_NAME} Leaderboard`)

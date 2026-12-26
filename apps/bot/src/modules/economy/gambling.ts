@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist, TUC_NAME } from "./helpers.js";
+import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, replySafe, resolveBetInput, trackChecklist, TUC_NAME, updateSafe } from "./helpers.js";
 
 export type CoinSide = "heads" | "tails";
 export type SlotSymbol = "🐢" | "💎" | "🪙" | "🍀" | "🔔" | "🍒";
@@ -80,7 +80,7 @@ async function runCoinflipGame(ctx: BotContext, userId: string, username: string
   const newBalance = won ? await creditTuc(ctx, userId, username, payout) : debit.balance;
 
   await trackChecklist(ctx, userId, "gamble");
-  if (won) await trackChecklist(ctx, userId, "win_bet");
+  if (won) trackChecklist(ctx, userId, "win_bet");
 
   const embed = new EmbedBuilder()
     .setTitle(`🪙 Coinflip — ${won ? "YOU WON!" : "You Lost!"}`)
@@ -113,8 +113,8 @@ async function runSlotsGame(ctx: BotContext, userId: string, username: string, r
   const res = evaluateSlotSpin(reels, parsed.bet);
   const newBalance = res.payout > 0 ? await creditTuc(ctx, userId, username, res.payout) : debit.balance;
 
-  await trackChecklist(ctx, userId, "gamble");
-  if (res.payout > parsed.bet) await trackChecklist(ctx, userId, "win_bet");
+  trackChecklist(ctx, userId, "gamble");
+  if (res.payout > parsed.bet) trackChecklist(ctx, userId, "win_bet");
 
   const embed = new EmbedBuilder()
     .setTitle(`🎰 TUC Slots — ${res.title}`)
@@ -157,14 +157,15 @@ export const coinflipCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
+    await interaction.deferReply();
     const rawBet = interaction.options.getString("amount", true);
     const side = (interaction.options.getString("side") as CoinSide | null) ?? "heads";
     const out = await runCoinflipGame(ctx, interaction.user.id, interaction.user.username, rawBet, side);
     if ("error" in out) {
-      await interaction.reply({ content: `❌ ${out.error}`, ephemeral: true });
+      await replySafe(interaction, { content: `❌ ${out.error}` });
       return;
     }
-    await interaction.reply({ embeds: [out.embed], components: out.components });
+    await replySafe(interaction, { embeds: [out.embed], components: out.components });
   },
 };
 
@@ -180,12 +181,13 @@ export const slotsCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
+    await interaction.deferReply();
     const out = await runSlotsGame(ctx, interaction.user.id, interaction.user.username, interaction.options.getString("amount", true));
     if ("error" in out) {
-      await interaction.reply({ content: `❌ ${out.error}`, ephemeral: true });
+      await replySafe(interaction, { content: `❌ ${out.error}` });
       return;
     }
-    await interaction.reply({ embeds: [out.embed], components: out.components });
+    await replySafe(interaction, { embeds: [out.embed], components: out.components });
   },
 };
 
@@ -202,14 +204,15 @@ export async function handleSimpleBetButtons(interaction: ButtonInteraction, ctx
     return true;
   }
 
+  await interaction.deferUpdate();
   const out =
     kind === "cf"
       ? await runCoinflipGame(ctx, ownerId, interaction.user.username, parts[3] ?? "0", (parts[4] as CoinSide) ?? "heads")
       : await runSlotsGame(ctx, ownerId, interaction.user.username, parts[3] ?? "0");
   if ("error" in out) {
-    await interaction.reply({ content: `❌ ${out.error}`, ephemeral: true });
+    await interaction.followUp({ content: `❌ ${out.error}`, ephemeral: true });
     return true;
   }
-  await interaction.update({ embeds: [out.embed], components: out.components });
+  await updateSafe(interaction, { embeds: [out.embed], components: out.components });
   return true;
 }

@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist } from "./helpers.js";
+import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, replySafe, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
 
 const GRID_SIZE = 16;
 
@@ -97,16 +97,17 @@ export const minesCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
+    await interaction.deferReply();
     const user = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
     const parsed = resolveBetInput(interaction.options.getString("amount", true), user.coins);
     if (!parsed.ok) {
-      await interaction.reply({ content: `❌ ${parsed.error}`, ephemeral: true });
+      await replySafe(interaction, { content: `❌ ${parsed.error}` });
       return;
     }
 
     const debit = await debitTuc(ctx, interaction.user.id, interaction.user.username, parsed.bet);
     if (!debit.ok) {
-      await interaction.reply({ content: `❌ Insufficient balance (${formatTuc(debit.balance)}).`, ephemeral: true });
+      await replySafe(interaction, { content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
       return;
     }
 
@@ -126,7 +127,7 @@ export const minesCommand: SlashCommand = {
       .setColor(0x38bdf8)
       .setDescription(`Bet: ${formatTuc(parsed.bet)}  •  Multiplier: **1.00x**\nTap safe tiles for 💎, or Cash Out anytime!`);
 
-    await interaction.reply({ embeds: [embed], components: buildMinesComponents(interaction.user.id, state, false) });
+    await replySafe(interaction, { embeds: [embed], components: buildMinesComponents(interaction.user.id, state, false) });
   },
 };
 
@@ -139,9 +140,10 @@ export async function handleMinesButton(interaction: ButtonInteraction, ctx: Bot
     return true;
   }
 
+  await interaction.deferUpdate();
   const raw = await ctx.store.get(`econ:mines_state:${ownerId}`);
   if (!raw) {
-    await interaction.reply({ content: "⏰ This Mines game has expired or already ended.", ephemeral: true });
+    await interaction.followUp({ content: "⏰ This Mines game has expired or already ended.", ephemeral: true });
     return true;
   }
   await ctx.store.del(`econ:mines_state:${ownerId}`);
@@ -151,14 +153,14 @@ export async function handleMinesButton(interaction: ButtonInteraction, ctx: Bot
     const mult = computeMinesMultiplier(state.opened.length, state.bombs.length);
     const payout = Math.floor(state.bet * mult);
     const balance = await creditTuc(ctx, ownerId, interaction.user.username, payout);
-    await trackChecklist(ctx, ownerId, "gamble");
-    await trackChecklist(ctx, ownerId, "win_bet");
+    trackChecklist(ctx, ownerId, "gamble");
+    trackChecklist(ctx, ownerId, "win_bet");
 
     const embed = new EmbedBuilder()
       .setTitle(`💰 Mines Cashed Out! (${mult}x)`)
       .setColor(0x22c55e)
       .setDescription(`Bet: ${formatTuc(state.bet)}  •  Won: ${formatTuc(payout)}\n💰 **Balance:** ${formatTuc(balance)}`);
-    await interaction.update({ embeds: [embed], components: buildMinesComponents(ownerId, state, true) });
+    await updateSafe(interaction, { embeds: [embed], components: buildMinesComponents(ownerId, state, true) });
     return true;
   }
 
@@ -171,13 +173,13 @@ export async function handleMinesButton(interaction: ButtonInteraction, ctx: Bot
   state.opened.push(tileIdx);
   if (state.bombs.includes(tileIdx)) {
     const balance = (await ensureEconomyUser(ctx, ownerId, interaction.user.username)).coins;
-    await trackChecklist(ctx, ownerId, "gamble");
+    trackChecklist(ctx, ownerId, "gamble");
 
     const embed = new EmbedBuilder()
       .setTitle("💥 BOOM! You Hit a Mine!")
       .setColor(0xef4444)
       .setDescription(`Lost ${formatTuc(state.bet)}!\n💰 **Balance:** ${formatTuc(balance)}`);
-    await interaction.update({ embeds: [embed], components: buildMinesComponents(ownerId, state, true) });
+    await updateSafe(interaction, { embeds: [embed], components: buildMinesComponents(ownerId, state, true) });
     return true;
   }
 
@@ -186,14 +188,14 @@ export async function handleMinesButton(interaction: ButtonInteraction, ctx: Bot
   if (safeRemaining <= 0) {
     const payout = Math.floor(state.bet * mult);
     const balance = await creditTuc(ctx, ownerId, interaction.user.username, payout);
-    await trackChecklist(ctx, ownerId, "gamble");
-    await trackChecklist(ctx, ownerId, "win_bet");
+    trackChecklist(ctx, ownerId, "gamble");
+    trackChecklist(ctx, ownerId, "win_bet");
 
     const embed = new EmbedBuilder()
       .setTitle(`🏆 FULL BOARD CLEAR! (${mult}x)`)
       .setColor(0xfacc15)
       .setDescription(`Won ${formatTuc(payout)}!\n💰 **Balance:** ${formatTuc(balance)}`);
-    await interaction.update({ embeds: [embed], components: buildMinesComponents(ownerId, state, true) });
+    await updateSafe(interaction, { embeds: [embed], components: buildMinesComponents(ownerId, state, true) });
     return true;
   }
 
@@ -205,6 +207,6 @@ export async function handleMinesButton(interaction: ButtonInteraction, ctx: Bot
       `💎 Safe Tiles: **${state.opened.length}**  •  Live Multiplier: **${mult}x**\n` +
         `Potential Payout: ${formatTuc(Math.floor(state.bet * mult))}`,
     );
-  await interaction.update({ embeds: [embed], components: buildMinesComponents(ownerId, state, false) });
+  await updateSafe(interaction, { embeds: [embed], components: buildMinesComponents(ownerId, state, false) });
   return true;
 }

@@ -1,3 +1,9 @@
+import type {
+  ButtonInteraction,
+  ChatInputCommandInteraction,
+  InteractionEditReplyOptions,
+  InteractionReplyOptions,
+} from "discord.js";
 import type { BotContext } from "../../core/types.js";
 
 export const TUC_EMOJI = "<a:tuc_coin:1586319478122221661>";
@@ -10,6 +16,28 @@ export const MAX_BET = 250_000;
 export const DAILY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 export const STREAK_WINDOW_MS = 48 * 60 * 60 * 1000;
 export const SOCIAL_COOLDOWN_MS = 5 * 60 * 1000;
+
+/** Sends an interaction reply cleanly whether deferred or not. */
+export async function replySafe(
+  interaction: ChatInputCommandInteraction,
+  payload: InteractionReplyOptions,
+) {
+  if (interaction.deferred || interaction.replied) {
+    return interaction.editReply(payload as InteractionEditReplyOptions);
+  }
+  return interaction.reply(payload);
+}
+
+/** Updates a button message cleanly whether deferred via deferUpdate or not. */
+export async function updateSafe(
+  interaction: ButtonInteraction,
+  payload: InteractionEditReplyOptions,
+) {
+  if (interaction.deferred || interaction.replied) {
+    return interaction.editReply(payload);
+  }
+  return interaction.update(payload as Parameters<ButtonInteraction["update"]>[0]);
+}
 
 /** Formats an integer amount in Turtle FC's UwU Currency (TUC). */
 export function formatTuc(amount: number): string {
@@ -85,15 +113,17 @@ export async function ensureEconomyUser(ctx: BotContext, userId: string, usernam
   });
 }
 
-/** Atomically debits TUC from a user only when sufficient balance is present. */
+/** Atomically debits TUC in a single fast DB conditional update. */
 export async function debitTuc(
   ctx: BotContext,
   userId: string,
   username: string,
   amount: number,
 ): Promise<{ ok: true; balance: number } | { ok: false; balance: number }> {
-  const user = await ensureEconomyUser(ctx, userId, username);
-  if (amount <= 0) return { ok: false, balance: user.coins };
+  if (amount <= 0) {
+    const u = await ensureEconomyUser(ctx, userId, username);
+    return { ok: false, balance: u.coins };
+  }
 
   const updated = await ctx.prisma.user.updateMany({
     where: { id: userId, coins: { gte: amount } },
@@ -101,12 +131,12 @@ export async function debitTuc(
   });
 
   if (updated.count === 0) {
-    const fresh = await ctx.prisma.user.findUnique({ where: { id: userId } });
-    return { ok: false, balance: fresh?.coins ?? 0 };
+    const fresh = await ensureEconomyUser(ctx, userId, username);
+    return { ok: false, balance: fresh.coins };
   }
 
-  const fresh = await ctx.prisma.user.findUnique({ where: { id: userId } });
-  return { ok: true, balance: fresh?.coins ?? Math.max(0, user.coins - amount) };
+  const fresh = await ctx.prisma.user.findUnique({ where: { id: userId }, select: { coins: true } });
+  return { ok: true, balance: fresh?.coins ?? 0 };
 }
 
 /** Atomically credits TUC to a user's wallet and returns the updated balance. */
@@ -116,28 +146,29 @@ export async function creditTuc(
   username: string,
   amount: number,
 ): Promise<number> {
-  await ensureEconomyUser(ctx, userId, username);
   if (amount <= 0) {
-    const current = await ctx.prisma.user.findUnique({ where: { id: userId } });
-    return current?.coins ?? 0;
+    const user = await ensureEconomyUser(ctx, userId, username);
+    return user.coins;
   }
 
-  const updated = await ctx.prisma.user.update({
+  const updated = await ctx.prisma.user.upsert({
     where: { id: userId },
-    data: { coins: { increment: amount } },
+    create: { id: userId, username, coins: amount },
+    update: { username, coins: { increment: amount } },
+    select: { coins: true },
   });
   return updated.coins;
 }
 
-/** Increments daily checklist progress in PostgreSQL without breaking command flow on error. */
-export async function trackChecklist(
+/** Increments daily checklist progress non-blockingly so commands reply fast. */
+export function trackChecklist(
   ctx: BotContext,
   userId: string,
   taskKey: "daily" | "cookie" | "social" | "gamble" | "win_bet",
   inc = 1,
-): Promise<void> {
+): void {
   const periodKey = getUtcDateKey();
-  await ctx.prisma.userTaskProgress
+  void ctx.prisma.userTaskProgress
     .upsert({
       where: { userId_taskKey_periodKey: { userId, taskKey, periodKey } },
       create: { userId, taskKey, periodKey, progress: inc },

@@ -8,6 +8,7 @@ import {
   formatRemaining,
   formatTuc,
   getUtcDateKey,
+  replySafe,
   resolveBetInput,
 } from "./helpers.js";
 
@@ -96,6 +97,7 @@ export const lotteryCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
+    await interaction.deferReply();
     const roundKey = getUtcDateKey();
     const rawAmount = interaction.options.getString("amount");
     const user = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
@@ -104,12 +106,12 @@ export const lotteryCommand: SlashCommand = {
     if (rawAmount) {
       const parsed = resolveBetInput(rawAmount, user.coins);
       if (!parsed.ok) {
-        await interaction.reply({ content: `❌ ${parsed.error}`, ephemeral: true });
+        await replySafe(interaction, { content: `❌ ${parsed.error}` });
         return;
       }
       const debit = await debitTuc(ctx, interaction.user.id, interaction.user.username, parsed.bet);
       if (!debit.ok) {
-        await interaction.reply({ content: `❌ Insufficient balance (${formatTuc(debit.balance)}).`, ephemeral: true });
+        await replySafe(interaction, { content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
         return;
       }
       enteredAmt = parsed.bet;
@@ -146,6 +148,6 @@ export const lotteryCommand: SlashCommand = {
       )
       .setFooter({ text: "Winner receives 100% of the pot automatically via DM! Does not count toward gambling quests." });
 
-    await interaction.reply({ embeds: [embed] });
+    await replySafe(interaction, { embeds: [embed] });
   },
 };

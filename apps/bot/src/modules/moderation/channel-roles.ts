@@ -9,7 +9,7 @@ import {
 } from "discord.js";
 import type { SlashCommand } from "../../core/types.js";
 import { descWithAlias } from "./aliases.js";
-import { checkBotPermission, modInvFromInteraction, type ModInvocation } from "./helpers.js";
+import { checkBotPermission, modInvDeferred, type ModInvocation } from "./helpers.js";
 
 /** Shared slowmode handler used by /slowmode and -m throttle/@Bot throttle. */
 export async function runSlowmode(inv: ModInvocation, seconds: number, targetCh?: TextChannel | null) {
@@ -118,7 +118,7 @@ export const slowmodeCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction) {
-    const inv = modInvFromInteraction(interaction);
+    const inv = await modInvDeferred(interaction);
     if (!inv) return;
     await runSlowmode(inv, interaction.options.getInteger("seconds", true), interaction.options.getChannel("channel") as TextChannel | null);
   },
@@ -140,7 +140,7 @@ export const lockCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction) {
-    const inv = modInvFromInteraction(interaction);
+    const inv = await modInvDeferred(interaction);
     if (!inv) return;
     await runLock(inv, interaction.options.getChannel("channel") as TextChannel | null, interaction.options.getString("reason")?.trim());
   },
@@ -161,7 +161,7 @@ export const unlockCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction) {
-    const inv = modInvFromInteraction(interaction);
+    const inv = await modInvDeferred(interaction);
     if (!inv) return;
     await runUnlock(inv, interaction.options.getChannel("channel") as TextChannel | null);
   },
@@ -192,7 +192,7 @@ export const roleCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction) {
-    const inv = modInvFromInteraction(interaction);
+    const inv = await modInvDeferred(interaction);
     if (!inv) return;
     const action = interaction.options.getString("action", true) as "add" | "remove" | "toggle";
     const user = interaction.options.getUser("user", true);

@@ -10,7 +10,7 @@ import { descWithAlias } from "./aliases.js";
 import {
   buildModActionEmbed,
   checkTargetHierarchy,
-  modInvFromInteraction,
+  modInvDeferred,
   type ModInvocation,
   notifyUserDm,
   recordModCase,
@@ -129,8 +129,8 @@ export const warnCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
-    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    const inv = await modInvDeferred(interaction);
+    if (!inv) return;
     await runWarn(ctx, inv, interaction.options.getUser("user", true), interaction.options.getString("reason", true));
   },
 };
@@ -148,7 +148,7 @@ export const warningsCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
+    const inv = await modInvDeferred(interaction, true);
     if (!inv) return;
     await runWarnings(ctx, inv, interaction.options.getUser("user", true));
   },
@@ -167,7 +167,7 @@ export const delwarnCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
+    const inv = await modInvDeferred(interaction, true);
     if (!inv) return;
     await runDelwarn(ctx, inv, interaction.options.getInteger("warning_id", true));
   },
@@ -186,7 +186,7 @@ export const clearwarnsCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
+    const inv = await modInvDeferred(interaction);
     if (!inv) return;
     await runClearwarns(ctx, inv, interaction.options.getUser("user", true));
   },

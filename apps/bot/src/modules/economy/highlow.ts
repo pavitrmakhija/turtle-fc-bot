@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist } from "./helpers.js";
+import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, replySafe, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
 
 interface HighLowState {
   bet: number;
@@ -29,16 +29,17 @@ export const highlowCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
+    await interaction.deferReply();
     const user = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
     const parsed = resolveBetInput(interaction.options.getString("amount", true), user.coins);
     if (!parsed.ok) {
-      await interaction.reply({ content: `❌ ${parsed.error}`, ephemeral: true });
+      await replySafe(interaction, { content: `❌ ${parsed.error}` });
       return;
     }
 
     const debit = await debitTuc(ctx, interaction.user.id, interaction.user.username, parsed.bet);
     if (!debit.ok) {
-      await interaction.reply({ content: `❌ Insufficient balance (${formatTuc(debit.balance)}).`, ephemeral: true });
+      await replySafe(interaction, { content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
       return;
     }
 
@@ -63,7 +64,7 @@ export const highlowCommand: SlashCommand = {
       new ButtonBuilder().setCustomId(`econ:hl:${interaction.user.id}:same`).setLabel("Same (5x)").setEmoji("🎯").setStyle(ButtonStyle.Primary),
       new ButtonBuilder().setCustomId(`econ:hl:${interaction.user.id}:low`).setLabel("Lower (1.8x)").setEmoji("⬇️").setStyle(ButtonStyle.Danger),
     );
-    await interaction.reply({ embeds: [embed], components: [row] });
+    await replySafe(interaction, { embeds: [embed], components: [row] });
   },
 };
 
@@ -76,9 +77,10 @@ export async function handleHighLowButton(interaction: ButtonInteraction, ctx: B
     return true;
   }
 
+  await interaction.deferUpdate();
   const raw = await ctx.store.get(`econ:hl_state:${ownerId}`);
   if (!raw) {
-    await interaction.reply({ content: "⏰ This High-Low game expired or already finished.", ephemeral: true });
+    await interaction.followUp({ content: "⏰ This High-Low game expired or already finished.", ephemeral: true });
     return true;
   }
   await ctx.store.del(`econ:hl_state:${ownerId}`);
@@ -95,8 +97,8 @@ export async function handleHighLowButton(interaction: ButtonInteraction, ctx: B
       ? await creditTuc(ctx, ownerId, interaction.user.username, payout)
       : (await ensureEconomyUser(ctx, ownerId, interaction.user.username)).coins;
 
-  await trackChecklist(ctx, ownerId, "gamble");
-  if (won) await trackChecklist(ctx, ownerId, "win_bet");
+  trackChecklist(ctx, ownerId, "gamble");
+  if (won) trackChecklist(ctx, ownerId, "win_bet");
 
   const embed = new EmbedBuilder()
     .setTitle(`🃏 Higher or Lower — ${won ? "YOU WON!" : "Wrong Guess!"}`)
@@ -106,6 +108,6 @@ export async function handleHighLowButton(interaction: ButtonInteraction, ctx: B
         `Your Guess: **${(guess ?? "").toUpperCase()}**  •  ${won ? `Won ${formatTuc(payout)}!` : `Lost ${formatTuc(state.bet)}`}\n` +
         `💰 **Balance:** ${formatTuc(balance)}`,
     );
-  await interaction.update({ embeds: [embed], components: [] });
+  await updateSafe(interaction, { embeds: [embed], components: [] });
   return true;
 }

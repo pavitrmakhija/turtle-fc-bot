@@ -9,7 +9,7 @@ import { descWithAlias } from "./aliases.js";
 import {
   buildModActionEmbed,
   formatDuration,
-  modInvFromInteraction,
+  modInvDeferred,
   type ModInvocation,
   notifyUserDm,
   parseDurationSeconds,
@@ -103,8 +103,8 @@ export const timeoutCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
-    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    const inv = await modInvDeferred(interaction);
+    if (!inv) return;
     await runTimeout(
       ctx,
       inv,
@@ -129,8 +129,8 @@ export const untimeoutCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
-    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    const inv = await modInvDeferred(interaction);
+    if (!inv) return;
     await runUntimeout(ctx, inv, interaction.options.getUser("user", true), interaction.options.getString("reason") ?? undefined);
   },
 };
@@ -151,8 +151,8 @@ export const nickCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const inv = modInvFromInteraction(interaction);
-    if (!inv) { await interaction.reply({ content: "Use inside a server.", ephemeral: true }); return; }
+    const inv = await modInvDeferred(interaction);
+    if (!inv) return;
     await runNick(ctx, inv, interaction.options.getUser("user", true), interaction.options.getString("nickname") ?? undefined);
   },
 };

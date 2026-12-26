@@ -9,6 +9,7 @@ import {
   formatRemaining,
   formatTuc,
   LUCK_EMOJI,
+  replySafe,
   resolveBetInput,
   STREAK_EMOJI,
   STREAK_WINDOW_MS,
@@ -40,6 +41,7 @@ export const cashCommand: SlashCommand = {
       return;
     }
 
+    await interaction.deferReply();
     const user = await ensureEconomyUser(ctx, target.id, target.username);
     const embed = new EmbedBuilder()
       .setTitle(`🪙 ${target.username}'s TUC Wallet`)
@@ -53,7 +55,7 @@ export const cashCommand: SlashCommand = {
       )
       .setFooter({ text: "Turtle FC's UwU Currency (TUC) • Earn via /daily, /checklist, /cookie & games!" });
 
-    await interaction.reply({ embeds: [embed] });
+    await replySafe(interaction, { embeds: [embed] });
   },
 };
 
@@ -65,15 +67,15 @@ export const dailyCommand: SlashCommand = {
     return new SlashCommandBuilder().setName(this.name).setDescription(this.description).toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
+    await interaction.deferReply();
     const user = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
     const now = Date.now();
     const lastMs = user.tucDailyAt?.getTime() ?? 0;
 
     if (lastMs > 0 && now - lastMs < DAILY_COOLDOWN_MS) {
       const wait = formatRemaining(DAILY_COOLDOWN_MS - (now - lastMs));
-      await interaction.reply({
+      await replySafe(interaction, {
         content: `⏳ You already claimed your daily **${TUC_NAME}**! Come back in **${wait}**.`,
-        ephemeral: true,
       });
       return;
     }
@@ -90,7 +92,7 @@ export const dailyCommand: SlashCommand = {
         tucDailyAt: new Date(now),
       },
     });
-    await trackChecklist(ctx, interaction.user.id, "daily");
+    trackChecklist(ctx, interaction.user.id, "daily");
 
     const embed = new EmbedBuilder()
       .setTitle(`🎉 Daily ${TUC_NAME} Claimed!`)
@@ -102,7 +104,7 @@ export const dailyCommand: SlashCommand = {
       )
       .setFooter({ text: "Claim every 24h to grow your streak bonus up to +1,000 TUC/day!" });
 
-    await interaction.reply({ embeds: [embed] });
+    await replySafe(interaction, { embeds: [embed] });
   },
 };
 
@@ -129,16 +131,17 @@ export const giveCommand: SlashCommand = {
       return;
     }
 
+    await interaction.deferReply();
     const sender = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
     const parsed = resolveBetInput(interaction.options.getString("amount", true), sender.coins, 10_000_000);
     if (!parsed.ok) {
-      await interaction.reply({ content: `❌ ${parsed.error}`, ephemeral: true });
+      await replySafe(interaction, { content: `❌ ${parsed.error}` });
       return;
     }
 
     const debit = await debitTuc(ctx, interaction.user.id, interaction.user.username, parsed.bet);
     if (!debit.ok) {
-      await interaction.reply({ content: `❌ Insufficient balance (${formatTuc(debit.balance)}).`, ephemeral: true });
+      await replySafe(interaction, { content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
       return;
     }
 
@@ -152,6 +155,6 @@ export const giveCommand: SlashCommand = {
           `**${target.username}'s Balance:** ${formatTuc(recipientBal)}`,
       );
 
-    await interaction.reply({ embeds: [embed] });
+    await replySafe(interaction, { embeds: [embed] });
   },
 };

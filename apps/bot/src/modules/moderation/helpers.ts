@@ -32,8 +32,27 @@ export function modInvFromInteraction(interaction: ChatInputCommandInteraction):
     channelId: interaction.channelId,
     channel: ch,
     moderatorUser: interaction.user,
-    reply: (payload) => interaction.reply(payload),
+    reply: (payload) =>
+      interaction.deferred || interaction.replied
+        ? interaction.editReply({
+            ...(payload.content !== undefined ? { content: payload.content } : {}),
+            ...(payload.embeds !== undefined ? { embeds: payload.embeds } : {}),
+          })
+        : interaction.reply(payload),
   };
+}
+
+/** Immediately acknowledges a Discord slash interaction before running DB/REST moderation checks. */
+export async function modInvDeferred(
+  interaction: ChatInputCommandInteraction,
+  ephemeral = false,
+): Promise<ModInvocation | null> {
+  if (!interaction.guild) {
+    await interaction.reply({ content: "Moderation commands can only be used in a server.", ephemeral: true });
+    return null;
+  }
+  await interaction.deferReply({ ephemeral });
+  return modInvFromInteraction(interaction);
 }
 
 /** Wraps a chat message (-m / @Bot) into a uniform moderation invocation. */
@@ -197,28 +216,33 @@ export async function recordModCase(
     },
   });
 
-  const cfg = await ctx.prisma.guildConfig.findUnique({ where: { guildId: guild.id } });
-  if (cfg?.modLogChannelId) {
-    const channel = await guild.channels.fetch(cfg.modLogChannelId).catch(() => null);
-    if (channel && channel.isTextBased() && channel.isSendable()) {
-      const logEmbed = new EmbedBuilder()
-        .setTitle(`🛡️ Case #${created.id}  •  ${params.action}`)
-        .setColor(params.action === "UNBAN" || params.action === "UNTIMEOUT" ? 0x22c55e : 0xf97316)
-        .addFields(
-          { name: "Target", value: `${params.targetTag} (\`${params.targetId}\`)`, inline: true },
-          { name: "Moderator", value: `<@${params.moderatorId}>`, inline: true },
-          ...(params.durationSec !== undefined
-            ? [{ name: "Duration", value: formatDuration(params.durationSec), inline: true }]
-            : []),
-          { name: "Reason", value: params.reason ?? "*No reason provided*", inline: false },
-        )
-        .setTimestamp(created.createdAt);
+  void (async () => {
+    try {
+      const cfg = await ctx.prisma.guildConfig.findUnique({ where: { guildId: guild.id } });
+      if (!cfg?.modLogChannelId) return;
+      const channel = await guild.channels.fetch(cfg.modLogChannelId).catch(() => null);
+      if (channel && channel.isTextBased() && channel.isSendable()) {
+        const logEmbed = new EmbedBuilder()
+          .setTitle(`🛡️ Case #${created.id}  •  ${params.action}`)
+          .setColor(params.action === "UNBAN" || params.action === "UNTIMEOUT" ? 0x22c55e : 0xf97316)
+          .addFields(
+            { name: "Target", value: `${params.targetTag} (\`${params.targetId}\`)`, inline: true },
+            { name: "Moderator", value: `<@${params.moderatorId}>`, inline: true },
+            ...(params.durationSec !== undefined
+              ? [{ name: "Duration", value: formatDuration(params.durationSec), inline: true }]
+              : []),
+            { name: "Reason", value: params.reason ?? "*No reason provided*", inline: false },
+          )
+          .setTimestamp(created.createdAt);
 
-      await (channel as TextBasedChannel & { send: (p: { embeds: EmbedBuilder[] }) => Promise<unknown> })
-        .send({ embeds: [logEmbed] })
-        .catch(() => undefined);
+        await (channel as TextBasedChannel & { send: (p: { embeds: EmbedBuilder[] }) => Promise<unknown> })
+          .send({ embeds: [logEmbed] })
+          .catch(() => undefined);
+      }
+    } catch {
+      // Keep audit channel dispatch non-blocking and resilient
     }
-  }
+  })();
 
   return created.id;
 }

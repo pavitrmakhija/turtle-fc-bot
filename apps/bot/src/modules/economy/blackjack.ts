@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist } from "./helpers.js";
+import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, replySafe, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
 
 export interface PlayingCard {
   rank: string;
@@ -135,8 +135,8 @@ async function finishBjGame(
       ? await creditTuc(ctx, ownerId, username, payout)
       : (await ensureEconomyUser(ctx, ownerId, username)).coins;
 
-  await trackChecklist(ctx, ownerId, "gamble");
-  if (payout > state.bet) await trackChecklist(ctx, ownerId, "win_bet");
+  trackChecklist(ctx, ownerId, "gamble");
+  if (payout > state.bet) trackChecklist(ctx, ownerId, "win_bet");
 
   const baseBet = state.doubled ? Math.floor(state.bet / 2) : state.bet;
   const embed = new EmbedBuilder()
@@ -198,6 +198,7 @@ export const bjCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
+    await interaction.deferReply();
     const view = await startBlackjack(
       ctx,
       interaction.user.id,
@@ -205,10 +206,10 @@ export const bjCommand: SlashCommand = {
       interaction.options.getString("amount", true),
     );
     if ("error" in view) {
-      await interaction.reply({ content: `❌ ${view.error}`, ephemeral: true });
+      await replySafe(interaction, { content: `❌ ${view.error}` });
       return;
     }
-    await interaction.reply({ embeds: [view.embed], components: view.components });
+    await replySafe(interaction, { embeds: [view.embed], components: view.components });
   },
 };
 
@@ -221,19 +222,20 @@ export async function handleBjButton(interaction: ButtonInteraction, ctx: BotCon
     return true;
   }
 
+  await interaction.deferUpdate();
   if (action === "again") {
     const view = await startBlackjack(ctx, ownerId, interaction.user.username, arg ?? "0");
     if ("error" in view) {
-      await interaction.reply({ content: `❌ ${view.error}`, ephemeral: true });
+      await interaction.followUp({ content: `❌ ${view.error}`, ephemeral: true });
       return true;
     }
-    await interaction.update({ embeds: [view.embed], components: view.components });
+    await updateSafe(interaction, { embeds: [view.embed], components: view.components });
     return true;
   }
 
   const raw = await ctx.store.get(`econ:bj_state:${ownerId}`);
   if (!raw) {
-    await interaction.reply({ content: "⏰ This Blackjack hand already finished or expired.", ephemeral: true });
+    await interaction.followUp({ content: "⏰ This Blackjack hand already finished or expired.", ephemeral: true });
     return true;
   }
   await ctx.store.del(`econ:bj_state:${ownerId}`);
@@ -243,12 +245,12 @@ export async function handleBjButton(interaction: ButtonInteraction, ctx: BotCon
     state.player.push(state.deck.pop()!);
     if (scoreBlackjackHand(state.player) >= 21) {
       const done = await finishBjGame(ctx, ownerId, interaction.user.username, state, false);
-      await interaction.update({ embeds: [done.embed], components: done.components });
+      await updateSafe(interaction, { embeds: [done.embed], components: done.components });
       return true;
     }
     await ctx.store.set(`econ:bj_state:${ownerId}`, JSON.stringify(state), 300);
     const view = buildActiveBjView(ownerId, state, false);
-    await interaction.update({ embeds: [view.embed], components: view.components });
+    await updateSafe(interaction, { embeds: [view.embed], components: view.components });
     return true;
   }
 
@@ -256,7 +258,7 @@ export async function handleBjButton(interaction: ButtonInteraction, ctx: BotCon
     const debit = await debitTuc(ctx, ownerId, interaction.user.username, state.bet);
     if (!debit.ok) {
       await ctx.store.set(`econ:bj_state:${ownerId}`, JSON.stringify(state), 300);
-      await interaction.reply({ content: "❌ Insufficient TUC to Double Down!", ephemeral: true });
+      await interaction.followUp({ content: "❌ Insufficient TUC to Double Down!", ephemeral: true });
       return true;
     }
     state.bet *= 2;
@@ -265,6 +267,6 @@ export async function handleBjButton(interaction: ButtonInteraction, ctx: BotCon
   }
 
   const done = await finishBjGame(ctx, ownerId, interaction.user.username, state, false);
-  await interaction.update({ embeds: [done.embed], components: done.components });
+  await updateSafe(interaction, { embeds: [done.embed], components: done.components });
   return true;
 }
