@@ -80,18 +80,27 @@ function main() {
     dirs.every(dir => fs.existsSync(path.join(dir,"dist","index.js"))) &&
     fs.existsSync(path.join(dbDir,"node_modules",".prisma","client","index.js"));
   if (!reusable) run("npx prisma generate", dbDir);
-  run("npx prisma db push", dbDir);
+  // Reconcile once per database and schema. A failed sync never writes a stamp.
+  const schemaHash = crypto.createHash("sha256").update(process.env.DATABASE_URL);
+  for (const relative of ["prisma/schema.prisma","prisma.config.ts","package-lock.json"]) {
+    const file = path.join(dbDir,relative);
+    if (fs.existsSync(file)) schemaHash.update(fs.readFileSync(file));
+  }
+  const schemaKey = schemaHash.digest("hex");
+  const schemaStamp = path.join(dbDir,"node_modules",".turtle-schema");
+  if (process.env.FORCE_SCHEMA_SYNC === "true" || !fs.existsSync(schemaStamp) ||
+      fs.readFileSync(schemaStamp,"utf8") !== schemaKey) {
+    run("npx prisma db push",dbDir);
+    fs.writeFileSync(schemaStamp,schemaKey);
+  }
   if (reusable) console.log("🐢 Build | Using compiled files for this revision");
   else {
     for (const dir of dirs) run("npm run build --silent",dir);
     fs.writeFileSync(stamp,key);
   }
 
-  if (process.env.DEPLOY_COMMANDS_ON_START !== "false") {
-    run("npm run deploy", botDir);
-  }
-
   if (process.argv.includes("--build-only")) {
+    if (process.env.DEPLOY_COMMANDS_ON_START !== "false") run("node dist/deploy-commands.js",botDir);
     console.log("🐢 Startup | Build-only complete.");
     return;
   }
@@ -103,6 +112,12 @@ function main() {
     env: process.env,
   });
 
+  if (process.env.DEPLOY_COMMANDS_ON_START !== "false") {
+    const deploy = spawn(process.execPath, ["dist/deploy-commands.js"], {cwd:botDir,stdio:"inherit",env:process.env});
+    deploy.on("error",err => console.error("🐢 Commands | Registration failed:",err.message));
+    deploy.on("exit",code => { if (code) console.error("🐢 Commands | Registration exited with code",code); });
+  }
+
   const forward = (sig) => child.kill(sig);
   process.on("SIGINT", () => forward("SIGINT"));
   process.on("SIGTERM", () => forward("SIGTERM"));
@@ -110,4 +125,5 @@ function main() {
 }
 
 main();
+
 
