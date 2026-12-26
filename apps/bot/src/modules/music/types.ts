@@ -19,6 +19,9 @@ export interface MusicTrack {
   source: "YouTube" | "Saavn" | "Audius" | "Upload" | "Stream";
   streamUrl: string;
   youtubeId?: string;
+  saavnEncryptedUrl?: string;
+  saavnBitrate?: number;
+  originalQuery?: string;
   webUrl?: string;
   artworkUrl?: string;
   requestedById: string;

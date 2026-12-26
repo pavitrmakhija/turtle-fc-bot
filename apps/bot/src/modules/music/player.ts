@@ -113,7 +113,7 @@ class GuildMusicManager {
     });
     const player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Pause } });
     connection.on("debug", (msg) => {
-      if (!/heartbeat|keepalive/i.test(msg)) console.log("[music:vc-debug]", msg);
+      if (!/heartbeat|keepalive|"op":3|"op":6/i.test(msg)) console.log("[music:vc-debug]", msg);
     });
     connection.on("stateChange", (o, n) => console.log("[music:vc-state]", o.status, "->", n.status));
     player.on("stateChange", (o, n) => console.log("[music:player-state]", o.status, "->", n.status));

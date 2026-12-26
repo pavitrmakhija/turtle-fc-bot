@@ -41,7 +41,9 @@ function extractYoutubeVideoId(url: string): string | null {
   return m?.[1] ?? null;
 }
 
-/** Searches Saavn tracks, keeping popularity counts to skip low-play covers when searching official tracks. */
+const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36";
+
+/** Searches official JioSaavn API directly (avoids third-party proxy 429 limits). */
 export async function searchSaavnTracks(
   query: string,
   limit: number,
@@ -50,39 +52,53 @@ export async function searchSaavnTracks(
   minPlays = 0,
 ): Promise<MusicTrack[]> {
   try {
-    const res = await fetch(
-      `https://saavn.sumit.co/api/search/songs?query=${encodeURIComponent(query)}&limit=${Math.max(limit * 2, 8)}`,
-      { signal: AbortSignal.timeout(5000) },
-    );
+    const url =
+      `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1` +
+      `&q=${encodeURIComponent(query)}`;
+    const res = await fetch(url, { headers: { "User-Agent": BROWSER_UA }, signal: AbortSignal.timeout(6000) });
     if (!res.ok) return [];
     const json = (await res.json()) as {
-      data?: {
-        results?: Array<{
-          name?: string;
-          duration?: number;
-          playCount?: number;
-          url?: string;
-          artists?: { primary?: Array<{ name?: string }> };
-          image?: Array<{ url?: string }>;
-          downloadUrl?: Array<{ url?: string }>;
-        }>;
-      };
+      results?: Array<{
+        song?: string;
+        duration?: string | number;
+        play_count?: string | number;
+        perma_url?: string;
+        primary_artists?: string;
+        image?: string;
+        "320kbps"?: string | boolean;
+        encrypted_media_url?: string;
+        more_info?: {
+          encrypted_media_url?: string;
+          "320kbps"?: string | boolean;
+          artistMap?: { primary_artists?: Array<{ name?: string }> };
+        };
+      }>;
     };
 
     const tracks: MusicTrack[] = [];
-    for (const r of json.data?.results ?? []) {
-      if ((Number(r.playCount) || 0) < minPlays) continue;
-      const bestStream = r.downloadUrl?.[r.downloadUrl.length - 1]?.url;
-      if (!bestStream || !r.name) continue;
-      const artist = r.artists?.primary?.map((a) => a.name).filter(Boolean).join(", ") || "Unknown Artist";
+    for (const r of json.results ?? []) {
+      const plays = Number(r.play_count) || 0;
+      if (plays < minPlays) continue;
+      const enc = r.more_info?.encrypted_media_url || r.encrypted_media_url;
+      if (!enc || !r.song) continue;
+      const is320 = String(r.more_info?.["320kbps"] ?? r["320kbps"]) === "true";
+      const artist =
+        r.more_info?.artistMap?.primary_artists?.map((a) => a.name).filter(Boolean).join(", ") ||
+        r.primary_artists ||
+        "Unknown Artist";
+      const thumb = r.image ? r.image.replace(/150x150/i, "500x500") : undefined;
+
       tracks.push({
-        title: decodeHtml(r.name),
+        title: decodeHtml(r.song),
         artist: decodeHtml(artist),
         durationSec: Number(r.duration) || 0,
         source: "Saavn",
-        streamUrl: bestStream,
-        ...(r.url ? { webUrl: r.url } : {}),
-        ...(r.image?.[r.image.length - 1]?.url ? { artworkUrl: r.image[r.image.length - 1]!.url } : {}),
+        streamUrl: "",
+        saavnEncryptedUrl: enc,
+        saavnBitrate: is320 ? 320 : 160,
+        originalQuery: query,
+        ...(r.perma_url ? { webUrl: r.perma_url } : {}),
+        ...(thumb ? { artworkUrl: thumb } : {}),
         requestedById: userId,
         requestedByTag: userTag,
       });
@@ -117,6 +133,7 @@ async function searchYoutubeTracks(
         source: "YouTube",
         streamUrl: "",
         youtubeId: v.id,
+        originalQuery: query,
         webUrl: `https://www.youtube.com/watch?v=${v.id}`,
         ...(thumb ? { artworkUrl: thumb } : {}),
         requestedById: userId,
@@ -173,28 +190,6 @@ export async function searchAudiusTracks(
   } catch {
     return [];
   }
-}
-
-/** Lazily resolves fresh playable stream URLs (especially YouTube IOS streams + datacenter fallbacks). */
-export async function resolvePlayableStreamUrl(track: MusicTrack): Promise<string | null> {
-  if (track.streamUrl) return track.streamUrl;
-  if (track.youtubeId) {
-    try {
-      const yt = await getYoutube();
-      const info = await yt.getBasicInfo(track.youtubeId, { client: "IOS" });
-      const fmt = info.chooseFormat({ type: "audio", quality: "best" });
-      if (fmt?.url) return fmt.url;
-    } catch {
-      // Fallback below if YouTube blocks datacenter IP
-    }
-
-    const q = `${track.title.replace(/\(Official.*?\)|\[Official.*?\]/gi, "").trim()} ${track.artist}`.trim();
-    const saavnFallback = await searchSaavnTracks(q, 1, track.requestedById, track.requestedByTag, 0);
-    if (saavnFallback[0]?.streamUrl) return saavnFallback[0].streamUrl;
-    const audiusFallback = await searchAudiusTracks(q, 1, track.requestedById, track.requestedByTag);
-    if (audiusFallback[0]?.streamUrl) return audiusFallback[0].streamUrl;
-  }
-  return null;
 }
 
 /** Searches multi-source tracks (direct audio, YouTube/Spotify URLs, official Saavn, YouTube, Audius). */

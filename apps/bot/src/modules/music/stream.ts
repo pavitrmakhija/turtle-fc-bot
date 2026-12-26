@@ -4,6 +4,24 @@ import { Readable } from "node:stream";
 import { getYoutube, searchAudiusTracks, searchSaavnTracks } from "./resolver.js";
 import { buildFfmpegFilterChain, type GuildMusicSession, type MusicTrack } from "./types.js";
 
+const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36";
+
+/** Resolves a direct 320/160kbps `aac.saavncdn.com` audio URL from JioSaavn's encrypted media token. */
+export async function resolveSaavnDirectStreamUrl(encryptedMediaUrl: string, bitrate = 320): Promise<string | null> {
+  try {
+    const endpoint =
+      `https://www.jiosaavn.com/api.php?__call=song.generateAuthToken` +
+      `&url=${encodeURIComponent(encryptedMediaUrl)}&bitrate=${bitrate}&api_version=4&_format=json&ctx=web6dot0&_marker=0`;
+    const res = await fetch(endpoint, { headers: { "User-Agent": BROWSER_UA }, signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { auth_url?: string };
+    if (!json.auth_url) return null;
+    return json.auth_url.replace("https://web.saavncdn.com/", "https://aac.saavncdn.com/").split("?")[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 const require = createRequire(import.meta.url);
 
 const CHUNK_BYTES = 512 * 1024;
@@ -125,11 +143,19 @@ async function openDirectHttpStream(url: string, label: string): Promise<AudioIn
   }
 }
 
-/** Resolves a verified audio input source (YouTube ANDROID_VR/IOS Range, or Node-piped HTTPS stream). */
+/** Resolves a verified audio input source (Saavn direct CDN, YouTube ANDROID_VR/IOS Range, or Audius). */
 export async function resolveTrackInput(track: MusicTrack): Promise<AudioInputSource | null> {
   if (track.streamUrl) {
     if (track.isLocal) return { kind: "url", url: track.streamUrl, label: track.source };
     return openDirectHttpStream(track.streamUrl, track.source);
+  }
+
+  if (track.saavnEncryptedUrl) {
+    const cdnUrl = await resolveSaavnDirectStreamUrl(track.saavnEncryptedUrl, track.saavnBitrate ?? 320);
+    if (cdnUrl) {
+      const opened = await openDirectHttpStream(cdnUrl, "Saavn");
+      if (opened) return opened;
+    }
   }
 
   if (track.youtubeId) {
@@ -147,16 +173,19 @@ export async function resolveTrackInput(track: MusicTrack): Promise<AudioInputSo
       }
     }
 
-    const cleanQ = `${track.title.replace(/\(.*?\)|\[.*?\]/g, "").trim()} ${track.artist}`.trim();
-    console.warn("[music:yt-fallback] Trying Audius/Saavn for:", cleanQ);
+    const cleanQ = track.originalQuery?.trim() || `${track.title.replace(/\(.*?\)|\[.*?\]/g, "").trim()} ${track.artist}`.trim();
+    console.warn("[music:yt-fallback] Trying Saavn/Audius for:", cleanQ);
+    const saavn = await searchSaavnTracks(cleanQ, 1, track.requestedById, track.requestedByTag, 0);
+    if (saavn[0]?.saavnEncryptedUrl) {
+      const cdnUrl = await resolveSaavnDirectStreamUrl(saavn[0].saavnEncryptedUrl, saavn[0].saavnBitrate ?? 320);
+      if (cdnUrl) {
+        const opened = await openDirectHttpStream(cdnUrl, "Saavn-Fallback");
+        if (opened) return opened;
+      }
+    }
     const audius = await searchAudiusTracks(cleanQ, 1, track.requestedById, track.requestedByTag);
     if (audius[0]?.streamUrl) {
       const opened = await openDirectHttpStream(audius[0].streamUrl, "Audius-Fallback");
-      if (opened) return opened;
-    }
-    const saavn = await searchSaavnTracks(cleanQ, 1, track.requestedById, track.requestedByTag, 0);
-    if (saavn[0]?.streamUrl) {
-      const opened = await openDirectHttpStream(saavn[0].streamUrl, "Saavn-Fallback");
       if (opened) return opened;
     }
   }
