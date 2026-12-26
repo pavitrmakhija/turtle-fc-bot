@@ -9,10 +9,10 @@ import {
   parseDurationSeconds,
 } from "../src/modules/moderation/helpers.js";
 
-test("buildModuleRegistry exposes core, moderation, music, and economy while keeping legacy modes hidden", () => {
+test("buildModuleRegistry exposes core, moderation, music, economy, and minigames while keeping legacy modes hidden", () => {
   const registry = buildModuleRegistry();
   const moduleIds = registry.getModules().map((m) => m.id);
-  assert.deepEqual(moduleIds, ["core", "moderation", "music", "economy"]);
+  assert.deepEqual(moduleIds, ["core", "moderation", "music", "economy", "minigames"]);
 
   const modMod = registry.getModules().find((m) => m.id === "moderation")!;
   assert.equal(modMod.name, "🛡️ Moderation");
@@ -39,6 +39,10 @@ test("buildModuleRegistry exposes core, moderation, music, and economy while kee
     "coinflip", "bj", "slots", "lottery", "highlow", "mines",
   ]) {
     assert.ok(names.has(econCmd), `Missing economy command: ${econCmd}`);
+  }
+
+  for (const gameCmd of ["games", "play", "vote", "event", "stopgame"]) {
+    assert.ok(names.has(gameCmd), `Missing minigame command: ${gameCmd}`);
   }
 
   for (const hidden of ["weekly", "cards", "duel", "tactics", "proclub", "admin"]) {

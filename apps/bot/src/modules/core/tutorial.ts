@@ -167,7 +167,7 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
           "🎵 **Music** *(Live by Shiro)* — Voice playback & lookups\n" +
           "🪙 **Economy (TUC)** *(Live)* — OwO-style wallet, quests & 6 games\n" +
           "⚽ **FTBL** *(Soon)* — Cards, packs, squads, duels & clubs\n" +
-          "🎮 **Others** *(Soon)* — Quick chat mini-games & tools",
+          "🎮 **Others** *(Live)* — 24 Fizbo server & quick mini-games (`Mafia`, `GeoGuessr`, `Fast Click`)",
       )
       .setFooter({ text: "Tap a button below • Moderation supports /cmd, -m alias, & @Turtle alias" }),
     music: new EmbedBuilder()
@@ -186,9 +186,15 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
       .setColor(0x22c55e)
       .setDescription("Player cards, packs, Ultimate XI squads, 1v1–5v5 duels & Pro Clubs — opening soon!"),
     others: new EmbedBuilder()
-      .setTitle("🎮 Others — Mini-Games")
+      .setTitle("🎮 Others — Fizbo Mini-Games (24 Games Live!)")
       .setColor(0xa855f7)
-      .setDescription("Chat trivia, RPS, higher-or-lower & community extras — coming soon!"),
+      .setDescription(
+        "`/games` or `-games` — Browse all 13 Server Games + 11 Quick Mini-Games\n" +
+          "`/play <game>` · `-play <game>` · `f!<game>` — Start any game\n" +
+          "`/vote` · `/event start` · `/stopgame` (`-stop`) — Server polls & events\n\n" +
+          "**Server Games:** `Mafia`, `Guess The Country` *(GeoGuessr)*, `Guess The Draw`, `Guess The Word`, `Roulette`, `XO`, `Hot XO`, `Chairs`, `RPS`, `Dice`, `Death Wheel`, `Hide & Seek`, `Replica`\n" +
+          "**Mini-Games:** `Fast Click`, `Find Emoji`, `Fast Type`, `Guess Flag`, `Guess Color`, `Text Split`, `Merge Text`, `Text Reverse`, `Find Letter`, `Correct Letter`, `Sort Numbers`",
+      ),
   };
 
   return { embed: embeds[viewKey], components: buildSectionRows(ownerId, viewKey) };
