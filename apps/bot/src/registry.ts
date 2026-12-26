@@ -1,3 +1,4 @@
+import { musicModule } from "./modules/music/index.js";
 import { ModuleRegistry } from "./core/module-registry.js";
 import { adminModule } from "./modules/admin/index.js";
 import { coreModule } from "./modules/core/index.js";
@@ -13,6 +14,7 @@ import { turtledexModule } from "./modules/turtledex/index.js";
 export function buildModuleRegistry(): ModuleRegistry {
   const registry = new ModuleRegistry();
   registry.register(coreModule);
+  registry.register(musicModule);
   registry.register(moderationModule);
   registry.register(customizationModule);
   registry.register(minigamesModule);
@@ -23,3 +25,4 @@ export function buildModuleRegistry(): ModuleRegistry {
   registry.register(adminModule);
   return registry;
 }
+
