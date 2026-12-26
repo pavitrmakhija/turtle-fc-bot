@@ -1,10 +1,53 @@
 import type {
+  ActionRowBuilder,
+  ButtonBuilder,
   ButtonInteraction,
   ChatInputCommandInteraction,
+  EmbedBuilder,
   InteractionEditReplyOptions,
   InteractionReplyOptions,
+  Message,
+  User,
 } from "discord.js";
 import type { BotContext } from "../../core/types.js";
+
+export interface EconInvocation {
+  user: User;
+  reply: (payload: {
+    content?: string;
+    embeds?: EmbedBuilder[];
+    components?: ActionRowBuilder<ButtonBuilder>[];
+    ephemeral?: boolean;
+  }) => Promise<unknown>;
+}
+
+/** Creates an EconInvocation from a slash command, deferring immediately to prevent 3s timeouts. */
+export async function econInvDeferred(interaction: ChatInputCommandInteraction): Promise<EconInvocation> {
+  await interaction.deferReply();
+  return {
+    user: interaction.user,
+    reply: (payload) =>
+      replySafe(interaction, {
+        ...(payload.content !== undefined ? { content: payload.content } : {}),
+        ...(payload.embeds !== undefined ? { embeds: payload.embeds } : {}),
+        ...(payload.components !== undefined ? { components: payload.components } : {}),
+      }),
+  };
+}
+
+/** Creates an EconInvocation from a `tuc <cmd>` chat message. */
+export function econInvFromMessage(message: Message): EconInvocation {
+  return {
+    user: message.author,
+    reply: (payload) =>
+      message.reply({
+        ...(payload.content !== undefined ? { content: payload.content } : {}),
+        ...(payload.embeds !== undefined ? { embeds: payload.embeds } : {}),
+        ...(payload.components !== undefined ? { components: payload.components } : {}),
+        allowedMentions: { repliedUser: false },
+      }),
+  };
+}
 
 export const TUC_EMOJI = "<a:tuc_coin:1586319478122221661>";
 export const STREAK_EMOJI = "<a:tuc_streak:1586319485457924207>";

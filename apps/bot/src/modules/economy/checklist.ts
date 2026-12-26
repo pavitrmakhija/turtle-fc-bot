@@ -8,7 +8,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, ensureEconomyUser, formatTuc, getUtcDateKey, replySafe, TUC_NAME, updateSafe } from "./helpers.js";
+import { creditTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, getUtcDateKey, TUC_NAME, updateSafe } from "./helpers.js";
 
 export interface EconChecklistTask {
   key: "daily" | "cookie" | "social" | "gamble" | "win_bet";
@@ -75,6 +75,12 @@ async function buildChecklistView(ctx: BotContext, userId: string, username: str
   return { embed, components: [buttonRow] };
 }
 
+/** Shared checklist viewer used by /checklist and `tuc checklist` / `tuc cl`. */
+export async function runChecklist(ctx: BotContext, inv: EconInvocation) {
+  const view = await buildChecklistView(ctx, inv.user.id, inv.user.username);
+  await inv.reply({ embeds: [view.embed], components: view.components });
+}
+
 export const checklistCommand: SlashCommand = {
   name: "checklist",
   description: "View your daily TUC checklist & quests and claim bonus rewards",
@@ -83,9 +89,8 @@ export const checklistCommand: SlashCommand = {
     return new SlashCommandBuilder().setName(this.name).setDescription(this.description).toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    await interaction.deferReply();
-    const view = await buildChecklistView(ctx, interaction.user.id, interaction.user.username);
-    await replySafe(interaction, { embeds: [view.embed], components: view.components });
+    const inv = await econInvDeferred(interaction);
+    await runChecklist(ctx, inv);
   },
 };
 

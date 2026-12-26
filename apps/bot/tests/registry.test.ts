@@ -35,7 +35,7 @@ test("buildModuleRegistry exposes core, moderation, music, and economy while kee
   }
 
   for (const econCmd of [
-    "cash", "daily", "give", "cookie", "pray", "curse", "checklist", "lb",
+    "balance", "daily", "give", "cookie", "pray", "curse", "checklist", "lb",
     "coinflip", "bj", "slots", "lottery", "highlow", "mines",
   ]) {
     assert.ok(names.has(econCmd), `Missing economy command: ${econCmd}`);
@@ -87,7 +87,8 @@ test("/tfc tutorial renders 5-section overview and clickable Moderation command 
 
   const econ0 = renderTfcTutorialView("u1", "econ", 0);
   const econ1 = renderTfcTutorialView("u1", "econ", 1);
-  assert.ok((econ0.embed.data.description ?? "").includes("/cash"));
+  assert.ok((econ0.embed.data.description ?? "").includes("/balance"));
+  assert.ok((econ0.embed.data.description ?? "").includes("tuc bal"));
   assert.ok((econ1.embed.data.description ?? "").includes("/bj"));
 
   // All 21 themed aliases parse cleanly with -m or @Bot mention, while slash commands stay OG-only.

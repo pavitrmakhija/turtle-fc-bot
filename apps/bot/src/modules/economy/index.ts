@@ -5,16 +5,17 @@ import { coinflipCommand, handleSimpleBetButtons, slotsCommand } from "./gamblin
 import { handleHighLowButton, highlowCommand } from "./highlow.js";
 import { lotteryCommand } from "./lottery.js";
 import { handleMinesButton, minesCommand } from "./mines.js";
+import { handleTucPrefixMessage } from "./prefix.js";
 import { cookieCommand, curseCommand, lbCommand, prayCommand } from "./social.js";
-import { cashCommand, dailyCommand, giveCommand } from "./wallet.js";
+import { balanceCommand, dailyCommand, giveCommand } from "./wallet.js";
 
-/** Complete OwO-replicated Economy & Betting module powered by TUC (Turtle FC's UwU Currency). */
+/** Complete OwO-replicated Economy & Betting module powered by TUC (`tuc` prefix & slash). */
 export const economyModule: BotModule = {
   id: "economy",
   name: "🪙 Economy (TUC)",
-  description: "OwO-style TUC wallet, daily streaks, cookies, quests, coinflip, blackjack, slots, mines & lottery",
+  description: "OwO-style `tuc` wallet, daily streaks, cookies, quests, coinflip, blackjack, slots, mines & lottery",
   commands: [
-    cashCommand,
+    balanceCommand,
     dailyCommand,
     giveCommand,
     cookieCommand,
@@ -36,5 +37,8 @@ export const economyModule: BotModule = {
     if (await handleBjButton(interaction, ctx)) return true;
     if (await handleMinesButton(interaction, ctx)) return true;
     return false;
+  },
+  async onMessage(message, ctx) {
+    await handleTucPrefixMessage(message, ctx);
   },
 };

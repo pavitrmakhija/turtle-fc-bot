@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, replySafe, resolveBetInput, trackChecklist, TUC_NAME, updateSafe } from "./helpers.js";
+import { creditTuc, debitTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist, TUC_NAME, updateSafe } from "./helpers.js";
 
 export type CoinSide = "heads" | "tails";
 export type SlotSymbol = "🐢" | "💎" | "🪙" | "🍀" | "🔔" | "🍒";
@@ -138,9 +138,29 @@ async function runSlotsGame(ctx: BotContext, userId: string, username: string, r
   return { embed, components: [row] };
 }
 
+/** Shared coinflip entry used by /coinflip and `tuc cf <amount> [h|t]`. */
+export async function runCoinflip(ctx: BotContext, inv: EconInvocation, rawBet: string, side: CoinSide = "heads") {
+  const out = await runCoinflipGame(ctx, inv.user.id, inv.user.username, rawBet, side);
+  if ("error" in out) {
+    await inv.reply({ content: `❌ ${out.error}` });
+    return;
+  }
+  await inv.reply({ embeds: [out.embed], components: out.components });
+}
+
+/** Shared slots entry used by /slots and `tuc slots <amount>`. */
+export async function runSlots(ctx: BotContext, inv: EconInvocation, rawBet: string) {
+  const out = await runSlotsGame(ctx, inv.user.id, inv.user.username, rawBet);
+  if ("error" in out) {
+    await inv.reply({ content: `❌ ${out.error}` });
+    return;
+  }
+  await inv.reply({ embeds: [out.embed], components: out.components });
+}
+
 export const coinflipCommand: SlashCommand = {
   name: "coinflip",
-  description: "Bet TUC on a 50/50 Heads or Tails coinflip (OwO cf)",
+  description: "Bet TUC on a 50/50 Heads or Tails coinflip (tuc cf)",
   moduleId: "economy",
   toJSON() {
     return new SlashCommandBuilder()
@@ -157,21 +177,16 @@ export const coinflipCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    await interaction.deferReply();
     const rawBet = interaction.options.getString("amount", true);
     const side = (interaction.options.getString("side") as CoinSide | null) ?? "heads";
-    const out = await runCoinflipGame(ctx, interaction.user.id, interaction.user.username, rawBet, side);
-    if ("error" in out) {
-      await replySafe(interaction, { content: `❌ ${out.error}` });
-      return;
-    }
-    await replySafe(interaction, { embeds: [out.embed], components: out.components });
+    const inv = await econInvDeferred(interaction);
+    await runCoinflip(ctx, inv, rawBet, side);
   },
 };
 
 export const slotsCommand: SlashCommand = {
   name: "slots",
-  description: "Spin the OwO-style 3-reel TUC slot machine up to 10x jackpot",
+  description: "Spin the OwO-style 3-reel TUC slot machine up to 10x (tuc slots)",
   moduleId: "economy",
   toJSON() {
     return new SlashCommandBuilder()
@@ -181,13 +196,8 @@ export const slotsCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    await interaction.deferReply();
-    const out = await runSlotsGame(ctx, interaction.user.id, interaction.user.username, interaction.options.getString("amount", true));
-    if ("error" in out) {
-      await replySafe(interaction, { content: `❌ ${out.error}` });
-      return;
-    }
-    await replySafe(interaction, { embeds: [out.embed], components: out.components });
+    const inv = await econInvDeferred(interaction);
+    await runSlots(ctx, inv, interaction.options.getString("amount", true));
   },
 };
 

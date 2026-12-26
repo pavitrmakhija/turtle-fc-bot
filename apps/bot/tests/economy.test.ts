@@ -5,6 +5,7 @@ import { evaluateSlotSpin } from "../src/modules/economy/gambling.js";
 import { MAX_BET, resolveBetInput } from "../src/modules/economy/helpers.js";
 import { pickWeightedLotteryWinner } from "../src/modules/economy/lottery.js";
 import { computeMinesMultiplier } from "../src/modules/economy/mines.js";
+import { parseTucPrefixInvocation } from "../src/modules/economy/prefix.js";
 import { calculateDailyTucReward } from "../src/modules/economy/wallet.js";
 
 test("resolveBetInput parses numeric, k/m, half, and all bets within 250k OwO cap", () => {
@@ -56,4 +57,16 @@ test("pickWeightedLotteryWinner selects from ticket holders and sums total pot",
   assert.ok(res !== null);
   assert.equal(res.totalPot, 2000);
   assert.ok(res.userId === "u1" || res.userId === "u2");
+});
+
+test("parseTucPrefixInvocation resolves tuc commands and OwO short aliases cleanly", () => {
+  assert.deepEqual(parseTucPrefixInvocation("tuc"), { command: "balance", args: [] });
+  assert.deepEqual(parseTucPrefixInvocation("tuc bal"), { command: "balance", args: [] });
+  assert.deepEqual(parseTucPrefixInvocation("tuc cash"), { command: "balance", args: [] });
+  assert.deepEqual(parseTucPrefixInvocation("tuc cf 500 h"), { command: "coinflip", args: ["500", "h"] });
+  assert.deepEqual(parseTucPrefixInvocation("tuc bj 10k"), { command: "bj", args: ["10k"] });
+  assert.deepEqual(parseTucPrefixInvocation("tuc cl"), { command: "checklist", args: [] });
+  assert.deepEqual(parseTucPrefixInvocation("tuc hl 250"), { command: "highlow", args: ["250"] });
+  assert.equal(parseTucPrefixInvocation("hello world"), null);
+  assert.equal(parseTucPrefixInvocation("tuc nonexistent"), null);
 });

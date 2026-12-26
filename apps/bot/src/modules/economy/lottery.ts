@@ -4,11 +4,12 @@ import type { BotContext, SlashCommand } from "../../core/types.js";
 import {
   creditTuc,
   debitTuc,
+  econInvDeferred,
+  type EconInvocation,
   ensureEconomyUser,
   formatRemaining,
   formatTuc,
   getUtcDateKey,
-  replySafe,
   resolveBetInput,
 } from "./helpers.js";
 
@@ -83,9 +84,63 @@ export function startLotterySweeper(ctx: BotContext): NodeJS.Timeout {
   return setInterval(() => void settlePendingLotteryRounds(ctx).catch(() => undefined), 60_000);
 }
 
+/** Shared lottery entry & odds viewer used by /lottery and `tuc lottery [amount]`. */
+export async function runLottery(ctx: BotContext, inv: EconInvocation, rawAmount?: string | null) {
+  const roundKey = getUtcDateKey();
+  const user = await ensureEconomyUser(ctx, inv.user.id, inv.user.username);
+
+  let enteredAmt = 0;
+  if (rawAmount) {
+    const parsed = resolveBetInput(rawAmount, user.coins);
+    if (!parsed.ok) {
+      await inv.reply({ content: `❌ ${parsed.error}` });
+      return;
+    }
+    const debit = await debitTuc(ctx, inv.user.id, inv.user.username, parsed.bet);
+    if (!debit.ok) {
+      await inv.reply({ content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
+      return;
+    }
+    enteredAmt = parsed.bet;
+    await ctx.prisma.lotteryTicket.create({
+      data: { roundKey, userId: inv.user.id, username: inv.user.username, amount: enteredAmt },
+    });
+  }
+
+  const [tickets, lastDraw] = await Promise.all([
+    ctx.prisma.lotteryTicket.findMany({ where: { roundKey } }),
+    ctx.prisma.lotteryDraw.findFirst({ orderBy: { drawnAt: "desc" } }),
+  ]);
+
+  const totalPot = tickets.reduce((s, t) => s + t.amount, 0);
+  const myStake = tickets.filter((t) => t.userId === inv.user.id).reduce((s, t) => s + t.amount, 0);
+  const uniquePlayers = new Set(tickets.map((t) => t.userId)).size;
+  const chance = totalPot > 0 ? ((myStake / totalPot) * 100).toFixed(2) : "0.00";
+
+  const nextMidnight = new Date(`${roundKey}T00:00:00.000Z`).getTime() + 86_400_000;
+  const timeLeft = formatRemaining(Math.max(1000, nextMidnight - Date.now()));
+
+  const embed = new EmbedBuilder()
+    .setTitle(`🎟️ TUC Daily Lottery (${roundKey})`)
+    .setColor(0xfacc15)
+    .setDescription(
+      (enteredAmt > 0 ? `✅ Entered ${formatTuc(enteredAmt)} into today's pot!\n\n` : "") +
+        `💰 **Total Pot:** ${formatTuc(totalPot)}\n` +
+        `👥 **Participants:** ${uniquePlayers}\n` +
+        `🎫 **Your Stake:** ${formatTuc(myStake)} (**${chance}%** win chance)\n` +
+        `⏳ **Draws in:** **${timeLeft}** (00:00 UTC)` +
+        (lastDraw?.winnerUsername
+          ? `\n\n🏆 **Last Winner (${lastDraw.roundKey}):** **${lastDraw.winnerUsername}** won ${formatTuc(lastDraw.totalPot)}`
+          : ""),
+    )
+    .setFooter({ text: "Winner receives 100% of the pot automatically via DM! Does not count toward gambling quests." });
+
+  await inv.reply({ embeds: [embed] });
+}
+
 export const lotteryCommand: SlashCommand = {
   name: "lottery",
-  description: "Enter today's global TUC lottery jackpot or check live odds (OwO lottery)",
+  description: "Enter today's global TUC lottery jackpot or check live odds (tuc lottery)",
   moduleId: "economy",
   toJSON() {
     return new SlashCommandBuilder()
@@ -97,57 +152,7 @@ export const lotteryCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    await interaction.deferReply();
-    const roundKey = getUtcDateKey();
-    const rawAmount = interaction.options.getString("amount");
-    const user = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
-
-    let enteredAmt = 0;
-    if (rawAmount) {
-      const parsed = resolveBetInput(rawAmount, user.coins);
-      if (!parsed.ok) {
-        await replySafe(interaction, { content: `❌ ${parsed.error}` });
-        return;
-      }
-      const debit = await debitTuc(ctx, interaction.user.id, interaction.user.username, parsed.bet);
-      if (!debit.ok) {
-        await replySafe(interaction, { content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
-        return;
-      }
-      enteredAmt = parsed.bet;
-      await ctx.prisma.lotteryTicket.create({
-        data: { roundKey, userId: interaction.user.id, username: interaction.user.username, amount: enteredAmt },
-      });
-    }
-
-    const [tickets, lastDraw] = await Promise.all([
-      ctx.prisma.lotteryTicket.findMany({ where: { roundKey } }),
-      ctx.prisma.lotteryDraw.findFirst({ orderBy: { drawnAt: "desc" } }),
-    ]);
-
-    const totalPot = tickets.reduce((s, t) => s + t.amount, 0);
-    const myStake = tickets.filter((t) => t.userId === interaction.user.id).reduce((s, t) => s + t.amount, 0);
-    const uniquePlayers = new Set(tickets.map((t) => t.userId)).size;
-    const chance = totalPot > 0 ? ((myStake / totalPot) * 100).toFixed(2) : "0.00";
-
-    const nextMidnight = new Date(`${roundKey}T00:00:00.000Z`).getTime() + 86_400_000;
-    const timeLeft = formatRemaining(Math.max(1000, nextMidnight - Date.now()));
-
-    const embed = new EmbedBuilder()
-      .setTitle(`🎟️ TUC Daily Lottery (${roundKey})`)
-      .setColor(0xfacc15)
-      .setDescription(
-        (enteredAmt > 0 ? `✅ Entered ${formatTuc(enteredAmt)} into today's pot!\n\n` : "") +
-          `💰 **Total Pot:** ${formatTuc(totalPot)}\n` +
-          `👥 **Participants:** ${uniquePlayers}\n` +
-          `🎫 **Your Stake:** ${formatTuc(myStake)} (**${chance}%** win chance)\n` +
-          `⏳ **Draws in:** **${timeLeft}** (00:00 UTC)` +
-          (lastDraw?.winnerUsername
-            ? `\n\n🏆 **Last Winner (${lastDraw.roundKey}):** **${lastDraw.winnerUsername}** won ${formatTuc(lastDraw.totalPot)}`
-            : ""),
-      )
-      .setFooter({ text: "Winner receives 100% of the pot automatically via DM! Does not count toward gambling quests." });
-
-    await replySafe(interaction, { embeds: [embed] });
+    const inv = await econInvDeferred(interaction);
+    await runLottery(ctx, inv, interaction.options.getString("amount"));
   },
 };

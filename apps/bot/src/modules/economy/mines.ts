@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, replySafe, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
+import { creditTuc, debitTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
 
 const GRID_SIZE = 16;
 
@@ -82,9 +82,43 @@ function buildMinesComponents(ownerId: string, state: MinesState, revealedAll: b
   return rows;
 }
 
+/** Shared Mines starter used by /mines and `tuc mines <amount> [bombs]`. */
+export async function runMines(ctx: BotContext, inv: EconInvocation, rawBet: string, rawBombs = 4) {
+  const user = await ensureEconomyUser(ctx, inv.user.id, inv.user.username);
+  const parsed = resolveBetInput(rawBet, user.coins);
+  if (!parsed.ok) {
+    await inv.reply({ content: `❌ ${parsed.error}` });
+    return;
+  }
+
+  const debit = await debitTuc(ctx, inv.user.id, inv.user.username, parsed.bet);
+  if (!debit.ok) {
+    await inv.reply({ content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
+    return;
+  }
+
+  const bombCount = Math.min(10, Math.max(3, rawBombs));
+  const pool = Array.from({ length: GRID_SIZE }, (_, i) => i);
+  const bombs: number[] = [];
+  for (let i = 0; i < bombCount; i++) {
+    const pick = crypto.randomInt(0, pool.length);
+    bombs.push(pool.splice(pick, 1)[0]!);
+  }
+
+  const state: MinesState = { bet: parsed.bet, bombs, opened: [] };
+  await ctx.store.set(`econ:mines_state:${inv.user.id}`, JSON.stringify(state), 300);
+
+  const embed = new EmbedBuilder()
+    .setTitle(`💣 TUC Mines (${bombCount} Bombs)`)
+    .setColor(0x38bdf8)
+    .setDescription(`Bet: ${formatTuc(parsed.bet)}  •  Multiplier: **1.00x**\nTap safe tiles for 💎, or Cash Out anytime!`);
+
+  await inv.reply({ embeds: [embed], components: buildMinesComponents(inv.user.id, state, false) });
+}
+
 export const minesCommand: SlashCommand = {
   name: "mines",
-  description: "Clear safe gems on a 4x4 grid while avoiding hidden TUC bombs (OwO mines)",
+  description: "Clear safe gems on a 4x4 grid while avoiding bombs (tuc mines)",
   moduleId: "economy",
   toJSON() {
     return new SlashCommandBuilder()
@@ -97,37 +131,13 @@ export const minesCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    await interaction.deferReply();
-    const user = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
-    const parsed = resolveBetInput(interaction.options.getString("amount", true), user.coins);
-    if (!parsed.ok) {
-      await replySafe(interaction, { content: `❌ ${parsed.error}` });
-      return;
-    }
-
-    const debit = await debitTuc(ctx, interaction.user.id, interaction.user.username, parsed.bet);
-    if (!debit.ok) {
-      await replySafe(interaction, { content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
-      return;
-    }
-
-    const bombCount = interaction.options.getInteger("bombs") ?? 4;
-    const pool = Array.from({ length: GRID_SIZE }, (_, i) => i);
-    const bombs: number[] = [];
-    for (let i = 0; i < bombCount; i++) {
-      const pick = crypto.randomInt(0, pool.length);
-      bombs.push(pool.splice(pick, 1)[0]!);
-    }
-
-    const state: MinesState = { bet: parsed.bet, bombs, opened: [] };
-    await ctx.store.set(`econ:mines_state:${interaction.user.id}`, JSON.stringify(state), 300);
-
-    const embed = new EmbedBuilder()
-      .setTitle(`💣 TUC Mines (${bombCount} Bombs)`)
-      .setColor(0x38bdf8)
-      .setDescription(`Bet: ${formatTuc(parsed.bet)}  •  Multiplier: **1.00x**\nTap safe tiles for 💎, or Cash Out anytime!`);
-
-    await replySafe(interaction, { embeds: [embed], components: buildMinesComponents(interaction.user.id, state, false) });
+    const inv = await econInvDeferred(interaction);
+    await runMines(
+      ctx,
+      inv,
+      interaction.options.getString("amount", true),
+      interaction.options.getInteger("bombs") ?? 4,
+    );
   },
 };
 

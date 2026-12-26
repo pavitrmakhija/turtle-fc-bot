@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, replySafe, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
+import { creditTuc, debitTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
 
 interface HighLowState {
   bet: number;
@@ -17,9 +17,48 @@ interface HighLowState {
   secret: number;
 }
 
+/** Shared High-Low starter used by /highlow and `tuc hl <amount>`. */
+export async function runHighLow(ctx: BotContext, inv: EconInvocation, rawBet: string) {
+  const user = await ensureEconomyUser(ctx, inv.user.id, inv.user.username);
+  const parsed = resolveBetInput(rawBet, user.coins);
+  if (!parsed.ok) {
+    await inv.reply({ content: `❌ ${parsed.error}` });
+    return;
+  }
+
+  const debit = await debitTuc(ctx, inv.user.id, inv.user.username, parsed.bet);
+  if (!debit.ok) {
+    await inv.reply({ content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
+    return;
+  }
+
+  const state: HighLowState = {
+    bet: parsed.bet,
+    hint: crypto.randomInt(5, 96),
+    secret: crypto.randomInt(1, 101),
+  };
+  await ctx.store.set(`econ:hl_state:${inv.user.id}`, JSON.stringify(state), 180);
+
+  const embed = new EmbedBuilder()
+    .setTitle("🃏 Higher or Lower?")
+    .setColor(0x38bdf8)
+    .setDescription(
+      `A secret number between **1 and 100** was drawn!\n\n` +
+        `🔍 **Hint Number:** **${state.hint}**\n` +
+        `💰 **Bet:** ${formatTuc(parsed.bet)}  •  Higher/Lower pays **1.8x**, Same pays **5x**!`,
+    );
+
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`econ:hl:${inv.user.id}:high`).setLabel("Higher (1.8x)").setEmoji("⬆️").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`econ:hl:${inv.user.id}:same`).setLabel("Same (5x)").setEmoji("🎯").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`econ:hl:${inv.user.id}:low`).setLabel("Lower (1.8x)").setEmoji("⬇️").setStyle(ButtonStyle.Danger),
+  );
+  await inv.reply({ embeds: [embed], components: [row] });
+}
+
 export const highlowCommand: SlashCommand = {
   name: "highlow",
-  description: "Guess if the hidden number (1–100) is Higher, Lower, or Same (5x!)",
+  description: "Guess if the hidden number (1–100) is Higher, Lower, or Same (tuc hl)",
   moduleId: "economy",
   toJSON() {
     return new SlashCommandBuilder()
@@ -29,42 +68,8 @@ export const highlowCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    await interaction.deferReply();
-    const user = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
-    const parsed = resolveBetInput(interaction.options.getString("amount", true), user.coins);
-    if (!parsed.ok) {
-      await replySafe(interaction, { content: `❌ ${parsed.error}` });
-      return;
-    }
-
-    const debit = await debitTuc(ctx, interaction.user.id, interaction.user.username, parsed.bet);
-    if (!debit.ok) {
-      await replySafe(interaction, { content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
-      return;
-    }
-
-    const state: HighLowState = {
-      bet: parsed.bet,
-      hint: crypto.randomInt(5, 96),
-      secret: crypto.randomInt(1, 101),
-    };
-    await ctx.store.set(`econ:hl_state:${interaction.user.id}`, JSON.stringify(state), 180);
-
-    const embed = new EmbedBuilder()
-      .setTitle("🃏 Higher or Lower?")
-      .setColor(0x38bdf8)
-      .setDescription(
-        `A secret number between **1 and 100** was drawn!\n\n` +
-          `🔍 **Hint Number:** **${state.hint}**\n` +
-          `💰 **Bet:** ${formatTuc(parsed.bet)}  •  Higher/Lower pays **1.8x**, Same pays **5x**!`,
-      );
-
-    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId(`econ:hl:${interaction.user.id}:high`).setLabel("Higher (1.8x)").setEmoji("⬆️").setStyle(ButtonStyle.Success),
-      new ButtonBuilder().setCustomId(`econ:hl:${interaction.user.id}:same`).setLabel("Same (5x)").setEmoji("🎯").setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId(`econ:hl:${interaction.user.id}:low`).setLabel("Lower (1.8x)").setEmoji("⬇️").setStyle(ButtonStyle.Danger),
-    );
-    await replySafe(interaction, { embeds: [embed], components: [row] });
+    const inv = await econInvDeferred(interaction);
+    await runHighLow(ctx, inv, interaction.options.getString("amount", true));
   },
 };
 

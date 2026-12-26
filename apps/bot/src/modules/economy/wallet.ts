@@ -1,15 +1,16 @@
-import { EmbedBuilder, SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
+import { EmbedBuilder, SlashCommandBuilder, type ChatInputCommandInteraction, type User } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
 import {
   COOKIE_EMOJI,
   creditTuc,
   DAILY_COOLDOWN_MS,
   debitTuc,
+  econInvDeferred,
+  type EconInvocation,
   ensureEconomyUser,
   formatRemaining,
   formatTuc,
   LUCK_EMOJI,
-  replySafe,
   resolveBetInput,
   STREAK_EMOJI,
   STREAK_WINDOW_MS,
@@ -23,9 +24,110 @@ export function calculateDailyTucReward(streak: number): number {
   return 250 + Math.min(Math.max(0, streak - 1), 20) * 50;
 }
 
-export const cashCommand: SlashCommand = {
-  name: "cash",
-  description: "Check your or someone else's TUC balance, streak, cookies & luck",
+/** Shared balance view used by /balance and `tuc balance` / `tuc cash`. */
+export async function runBalance(ctx: BotContext, inv: EconInvocation, target: User) {
+  if (target.bot) {
+    await inv.reply({ content: "❌ Bots don't hold **TUC** wallets.", ephemeral: true });
+    return;
+  }
+
+  const user = await ensureEconomyUser(ctx, target.id, target.username);
+  const embed = new EmbedBuilder()
+    .setTitle(`🪙 ${target.username}'s TUC Wallet`)
+    .setColor(0xfacc15)
+    .setThumbnail(target.displayAvatarURL())
+    .addFields(
+      { name: "Balance", value: formatTuc(user.coins), inline: true },
+      { name: "Daily Streak", value: `${STREAK_EMOJI} **${user.tucDailyStreak}** days`, inline: true },
+      { name: "Cookies", value: `${COOKIE_EMOJI} **${user.cookiesReceived}**`, inline: true },
+      { name: "Lucky Points", value: `${LUCK_EMOJI} **${user.luckPoints >= 0 ? `+${user.luckPoints}` : user.luckPoints}**`, inline: true },
+    )
+    .setFooter({ text: "Prefix: tuc balance | Earn via /daily, /checklist, /cookie & games!" });
+
+  await inv.reply({ embeds: [embed] });
+}
+
+/** Shared daily reward claim used by /daily and `tuc daily`. */
+export async function runDaily(ctx: BotContext, inv: EconInvocation) {
+  const user = await ensureEconomyUser(ctx, inv.user.id, inv.user.username);
+  const now = Date.now();
+  const lastMs = user.tucDailyAt?.getTime() ?? 0;
+
+  if (lastMs > 0 && now - lastMs < DAILY_COOLDOWN_MS) {
+    const wait = formatRemaining(DAILY_COOLDOWN_MS - (now - lastMs));
+    await inv.reply({
+      content: `⏳ You already claimed your daily **${TUC_NAME}**! Come back in **${wait}**.`,
+    });
+    return;
+  }
+
+  const keepStreak = lastMs > 0 && now - lastMs <= STREAK_WINDOW_MS;
+  const nextStreak = keepStreak ? user.tucDailyStreak + 1 : 1;
+  const reward = calculateDailyTucReward(nextStreak);
+
+  const updated = await ctx.prisma.user.update({
+    where: { id: inv.user.id },
+    data: {
+      coins: { increment: reward },
+      tucDailyStreak: nextStreak,
+      tucDailyAt: new Date(now),
+    },
+  });
+  trackChecklist(ctx, inv.user.id, "daily");
+
+  const embed = new EmbedBuilder()
+    .setTitle(`🎉 Daily ${TUC_NAME} Claimed!`)
+    .setColor(0x22c55e)
+    .setDescription(
+      `You claimed ${formatTuc(reward)}!\n\n` +
+        `${STREAK_EMOJI} **Streak:** ${nextStreak} day${nextStreak === 1 ? "" : "s"}\n` +
+        `${TUC_EMOJI} **New Balance:** ${formatTuc(updated.coins)}`,
+    )
+    .setFooter({ text: "Claim every 24h to grow your streak bonus up to +1,000 TUC/day!" });
+
+  await inv.reply({ embeds: [embed] });
+}
+
+/** Shared wallet transfer used by /give and `tuc give @user <amount>`. */
+export async function runGive(ctx: BotContext, inv: EconInvocation, target: User, rawAmount: string) {
+  if (target.bot) {
+    await inv.reply({ content: "❌ You cannot give **TUC** to a bot.", ephemeral: true });
+    return;
+  }
+  if (target.id === inv.user.id) {
+    await inv.reply({ content: "❌ You cannot transfer **TUC** to yourself.", ephemeral: true });
+    return;
+  }
+
+  const sender = await ensureEconomyUser(ctx, inv.user.id, inv.user.username);
+  const parsed = resolveBetInput(rawAmount, sender.coins, 10_000_000);
+  if (!parsed.ok) {
+    await inv.reply({ content: `❌ ${parsed.error}` });
+    return;
+  }
+
+  const debit = await debitTuc(ctx, inv.user.id, inv.user.username, parsed.bet);
+  if (!debit.ok) {
+    await inv.reply({ content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
+    return;
+  }
+
+  const recipientBal = await creditTuc(ctx, target.id, target.username, parsed.bet);
+  const embed = new EmbedBuilder()
+    .setTitle(`💸 ${TUC_NAME} Transfer Complete`)
+    .setColor(0x38bdf8)
+    .setDescription(
+      `<@${inv.user.id}> sent ${formatTuc(parsed.bet)} to <@${target.id}>!\n\n` +
+        `**Your Balance:** ${formatTuc(debit.balance)}\n` +
+        `**${target.username}'s Balance:** ${formatTuc(recipientBal)}`,
+    );
+
+  await inv.reply({ embeds: [embed] });
+}
+
+export const balanceCommand: SlashCommand = {
+  name: "balance",
+  description: "Check your or someone else's TUC balance, streak, cookies & luck (tuc balance)",
   moduleId: "economy",
   toJSON() {
     return new SlashCommandBuilder()
@@ -36,81 +138,27 @@ export const cashCommand: SlashCommand = {
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
     const target = interaction.options.getUser("user") ?? interaction.user;
-    if (target.bot) {
-      await interaction.reply({ content: "❌ Bots don't hold **TUC** wallets.", ephemeral: true });
-      return;
-    }
-
-    await interaction.deferReply();
-    const user = await ensureEconomyUser(ctx, target.id, target.username);
-    const embed = new EmbedBuilder()
-      .setTitle(`🪙 ${target.username}'s TUC Wallet`)
-      .setColor(0xfacc15)
-      .setThumbnail(target.displayAvatarURL())
-      .addFields(
-        { name: "Balance", value: formatTuc(user.coins), inline: true },
-        { name: "Daily Streak", value: `${STREAK_EMOJI} **${user.tucDailyStreak}** days`, inline: true },
-        { name: "Cookies", value: `${COOKIE_EMOJI} **${user.cookiesReceived}**`, inline: true },
-        { name: "Lucky Points", value: `${LUCK_EMOJI} **${user.luckPoints >= 0 ? `+${user.luckPoints}` : user.luckPoints}**`, inline: true },
-      )
-      .setFooter({ text: "Turtle FC's UwU Currency (TUC) • Earn via /daily, /checklist, /cookie & games!" });
-
-    await replySafe(interaction, { embeds: [embed] });
+    const inv = await econInvDeferred(interaction);
+    await runBalance(ctx, inv, target);
   },
 };
 
 export const dailyCommand: SlashCommand = {
   name: "daily",
-  description: "Claim your daily TUC reward with consecutive streak bonuses",
+  description: "Claim your daily TUC reward with streak bonuses (tuc daily)",
   moduleId: "economy",
   toJSON() {
     return new SlashCommandBuilder().setName(this.name).setDescription(this.description).toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    await interaction.deferReply();
-    const user = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
-    const now = Date.now();
-    const lastMs = user.tucDailyAt?.getTime() ?? 0;
-
-    if (lastMs > 0 && now - lastMs < DAILY_COOLDOWN_MS) {
-      const wait = formatRemaining(DAILY_COOLDOWN_MS - (now - lastMs));
-      await replySafe(interaction, {
-        content: `⏳ You already claimed your daily **${TUC_NAME}**! Come back in **${wait}**.`,
-      });
-      return;
-    }
-
-    const keepStreak = lastMs > 0 && now - lastMs <= STREAK_WINDOW_MS;
-    const nextStreak = keepStreak ? user.tucDailyStreak + 1 : 1;
-    const reward = calculateDailyTucReward(nextStreak);
-
-    const updated = await ctx.prisma.user.update({
-      where: { id: interaction.user.id },
-      data: {
-        coins: { increment: reward },
-        tucDailyStreak: nextStreak,
-        tucDailyAt: new Date(now),
-      },
-    });
-    trackChecklist(ctx, interaction.user.id, "daily");
-
-    const embed = new EmbedBuilder()
-      .setTitle(`🎉 Daily ${TUC_NAME} Claimed!`)
-      .setColor(0x22c55e)
-      .setDescription(
-        `You claimed ${formatTuc(reward)}!\n\n` +
-          `${STREAK_EMOJI} **Streak:** ${nextStreak} day${nextStreak === 1 ? "" : "s"}\n` +
-          `${TUC_EMOJI} **New Balance:** ${formatTuc(updated.coins)}`,
-      )
-      .setFooter({ text: "Claim every 24h to grow your streak bonus up to +1,000 TUC/day!" });
-
-    await replySafe(interaction, { embeds: [embed] });
+    const inv = await econInvDeferred(interaction);
+    await runDaily(ctx, inv);
   },
 };
 
 export const giveCommand: SlashCommand = {
   name: "give",
-  description: "Send TUC from your wallet to another user",
+  description: "Send TUC from your wallet to another user (tuc give)",
   moduleId: "economy",
   toJSON() {
     return new SlashCommandBuilder()
@@ -121,40 +169,7 @@ export const giveCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    const target = interaction.options.getUser("user", true);
-    if (target.bot) {
-      await interaction.reply({ content: "❌ You cannot give **TUC** to a bot.", ephemeral: true });
-      return;
-    }
-    if (target.id === interaction.user.id) {
-      await interaction.reply({ content: "❌ You cannot transfer **TUC** to yourself.", ephemeral: true });
-      return;
-    }
-
-    await interaction.deferReply();
-    const sender = await ensureEconomyUser(ctx, interaction.user.id, interaction.user.username);
-    const parsed = resolveBetInput(interaction.options.getString("amount", true), sender.coins, 10_000_000);
-    if (!parsed.ok) {
-      await replySafe(interaction, { content: `❌ ${parsed.error}` });
-      return;
-    }
-
-    const debit = await debitTuc(ctx, interaction.user.id, interaction.user.username, parsed.bet);
-    if (!debit.ok) {
-      await replySafe(interaction, { content: `❌ Insufficient balance (${formatTuc(debit.balance)}).` });
-      return;
-    }
-
-    const recipientBal = await creditTuc(ctx, target.id, target.username, parsed.bet);
-    const embed = new EmbedBuilder()
-      .setTitle(`💸 ${TUC_NAME} Transfer Complete`)
-      .setColor(0x38bdf8)
-      .setDescription(
-        `<@${interaction.user.id}> sent ${formatTuc(parsed.bet)} to <@${target.id}>!\n\n` +
-          `**Your Balance:** ${formatTuc(debit.balance)}\n` +
-          `**${target.username}'s Balance:** ${formatTuc(recipientBal)}`,
-      );
-
-    await replySafe(interaction, { embeds: [embed] });
+    const inv = await econInvDeferred(interaction);
+    await runGive(ctx, inv, interaction.options.getUser("user", true), interaction.options.getString("amount", true));
   },
 };

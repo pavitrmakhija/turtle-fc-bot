@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotContext, SlashCommand } from "../../core/types.js";
-import { creditTuc, debitTuc, ensureEconomyUser, formatTuc, replySafe, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
+import { creditTuc, debitTuc, econInvDeferred, type EconInvocation, ensureEconomyUser, formatTuc, resolveBetInput, trackChecklist, updateSafe } from "./helpers.js";
 
 export interface PlayingCard {
   rank: string;
@@ -186,9 +186,19 @@ async function startBlackjack(ctx: BotContext, userId: string, username: string,
   return buildActiveBjView(userId, state, debit.balance >= parsed.bet);
 }
 
+/** Shared Blackjack starter used by /bj and `tuc bj <amount>`. */
+export async function runBlackjack(ctx: BotContext, inv: EconInvocation, rawBet: string) {
+  const view = await startBlackjack(ctx, inv.user.id, inv.user.username, rawBet);
+  if ("error" in view) {
+    await inv.reply({ content: `❌ ${view.error}` });
+    return;
+  }
+  await inv.reply({ embeds: [view.embed], components: view.components });
+}
+
 export const bjCommand: SlashCommand = {
   name: "bj",
-  description: "Play OwO-style Blackjack against the dealer using TUC",
+  description: "Play OwO-style Blackjack against the dealer using TUC (tuc bj)",
   moduleId: "economy",
   toJSON() {
     return new SlashCommandBuilder()
@@ -198,18 +208,8 @@ export const bjCommand: SlashCommand = {
       .toJSON();
   },
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    await interaction.deferReply();
-    const view = await startBlackjack(
-      ctx,
-      interaction.user.id,
-      interaction.user.username,
-      interaction.options.getString("amount", true),
-    );
-    if ("error" in view) {
-      await replySafe(interaction, { content: `❌ ${view.error}` });
-      return;
-    }
-    await replySafe(interaction, { embeds: [view.embed], components: view.components });
+    const inv = await econInvDeferred(interaction);
+    await runBlackjack(ctx, inv, interaction.options.getString("amount", true));
   },
 };
 
