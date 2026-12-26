@@ -1,4 +1,4 @@
-import { readFile, readdir, mkdir, writeFile, link, unlink } from "node:fs/promises";
+import { stat, readFile, readdir, mkdir, writeFile, link, unlink } from "node:fs/promises";
 import path from "node:path";
 import { type Guild, type VoiceChannel, ChannelType, PermissionFlagsBits } from "discord.js";
 import { AudioPlayerStatus, VoiceConnectionStatus, createAudioPlayer, createAudioResource, entersState, joinVoiceChannel } from "@discordjs/voice";
@@ -54,7 +54,15 @@ export const musicModule: BotModule = {
     const hits = exact ? [exact] : tracks.filter(f => path.parse(f).name.toLowerCase().includes(query));
     const track = hits[0];
     if (!track) {
-      const choices = await catalogMatches(query);
+      if (!process.env.MUSIC_CATALOG_PATH) {
+        await reply("No matching track in this server. An online playback catalog has not been connected."); return;
+      }
+      let choices: Recording[];
+      try { choices = await catalogMatches(query); }
+      catch {
+        await reply("The configured playback catalog could not be read. Check MUSIC_CATALOG_PATH and the catalog JSON on the host.");
+        return;
+      }
       if (!choices.length) { await reply("No playable recording matches that title in the connected catalog."); return; }
       const buttons = choices.map((item,index) => ({
         type: 2 as const, style: 1 as const, label: (item.provider + " · " + item.title).slice(0,80),
@@ -95,7 +103,14 @@ async function catalogMatches(query:string):Promise<Recording[]> {
   const rows:unknown = JSON.parse(await readFile(manifest,"utf8"));
   if (!Array.isArray(rows)) throw new Error("Invalid music catalog");
   const providers = ["YouTube","YouTube Music","Spotify","Deezer","Apple Music","SoundCloud"];
-  return rows.filter((r):r is Recording => r && providers.includes(r.provider) && typeof r.title === "string" && r.title.toLowerCase().includes(query) && typeof r.file === "string" && path.isAbsolute(r.file) && /\.(mp3|wav|ogg|flac|m4a)$/i.test(r.file)).slice(0,10);
+  const matches = rows.filter((r):r is Recording => r && providers.includes(r.provider) && typeof r.title === "string" && r.title.toLowerCase().includes(query) && typeof r.file === "string" && path.isAbsolute(r.file) && /\.(mp3|wav|ogg|flac|m4a)$/i.test(r.file));
+  matches.sort((a,b) => Number(b.title.toLowerCase() === query) - Number(a.title.toLowerCase() === query));
+  const available: Recording[] = [];
+  for (const recording of matches) {
+    if (await stat(recording.file).then(info => info.isFile()).catch(() => false)) available.push(recording);
+    if (available.length === 10) break;
+  }
+  return available;
 }
 async function enqueue(guild:Guild,channel:VoiceChannel,filename:string,reply:(content:string)=>Promise<unknown>) {
     const track = path.basename(filename);
@@ -140,3 +155,4 @@ async function enqueue(guild:Guild,channel:VoiceChannel,filename:string,reply:(c
       if (sessions.get(guild.id) === current) { current.close(); await reply("Could not start playback in voice."); }
     }
   }
+
