@@ -52,3 +52,5 @@ A modular multi-mode Discord bot featuring **Football (DraftDex Mode — Phase 1
    npm run deploy
    npm run dev
    ```
+
+For provider selection in voice, mount your authorized audio catalog on the bot host and set MUSIC_CATALOG_PATH to its JSON index. Each row identifies a recording by provider, title, and absolute mounted file path, for example [{"provider":"Deezer","title":"My original track","file":"/catalog/my-track.ogg"}]. Provider labels identify catalog entries. A listener types t!play followed by a title and chooses a matching recording. The bot plays the mounted file.
