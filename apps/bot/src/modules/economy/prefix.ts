@@ -8,9 +8,10 @@ import { runHighLow } from "./highlow.js";
 import { runLottery } from "./lottery.js";
 import { runMines } from "./mines.js";
 import { runCookie, runLeaderboard, runLuckAction } from "./social.js";
-import { runBalance, runDaily, runGive } from "./wallet.js";
+import { runAdminAddTuc, runBalance, runDaily, runGive } from "./wallet.js";
 
 const TUC_ALIAS_MAP: Record<string, string> = {
+  add: "add",
   balance: "balance",
   bal: "balance",
   cash: "balance",
@@ -80,6 +81,18 @@ export async function handleTucPrefixMessage(message: Message, ctx: BotContext):
   const { command, args } = parsed;
 
   switch (command) {
+    case "add": {
+      const firstId = extractUserId(args[0]);
+      const targetToken = firstId ? args[0] : args[1];
+      const amtToken = firstId ? args[1] : args[0];
+      const target = await resolveUserArg(ctx, targetToken);
+      if (!target || !amtToken) {
+        await inv.reply({ content: "❌ Usage: `tuc add @user <amount>`" });
+        return;
+      }
+      await runAdminAddTuc(ctx, inv, target, amtToken);
+      return;
+    }
     case "balance": {
       const target = (args[0] ? await resolveUserArg(ctx, args[0]) : null) ?? message.author;
       await runBalance(ctx, inv, target);

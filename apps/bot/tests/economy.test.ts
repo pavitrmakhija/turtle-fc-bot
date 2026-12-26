@@ -6,7 +6,7 @@ import { MAX_BET, resolveBetInput, SLOT_SPIN_EMOJI } from "../src/modules/econom
 import { pickWeightedLotteryWinner } from "../src/modules/economy/lottery.js";
 import { computeMinesMultiplier } from "../src/modules/economy/mines.js";
 import { parseTucPrefixInvocation } from "../src/modules/economy/prefix.js";
-import { calculateDailyTucReward } from "../src/modules/economy/wallet.js";
+import { calculateDailyTucReward, isTucAdmin } from "../src/modules/economy/wallet.js";
 
 test("resolveBetInput parses numeric, k/m, half, and all bets within 250k OwO cap", () => {
   assert.deepEqual(resolveBetInput("500", 1_000), { ok: true, bet: 500 });
@@ -72,6 +72,12 @@ test("parseTucPrefixInvocation resolves tuc commands and OwO short aliases clean
   assert.deepEqual(parseTucPrefixInvocation("tuc bj 10k"), { command: "bj", args: ["10k"] });
   assert.deepEqual(parseTucPrefixInvocation("tuc cl"), { command: "checklist", args: [] });
   assert.deepEqual(parseTucPrefixInvocation("tuc hl 250"), { command: "highlow", args: ["250"] });
+  assert.deepEqual(parseTucPrefixInvocation("tuc add <@123> 50k"), { command: "add", args: ["<@123>", "50k"] });
   assert.equal(parseTucPrefixInvocation("hello world"), null);
   assert.equal(parseTucPrefixInvocation("tuc nonexistent"), null);
+
+  const mockCtx = { env: { ownerId: "owner1", adminIds: ["shiro1"] } } as never;
+  assert.equal(isTucAdmin(mockCtx, "owner1"), true);
+  assert.equal(isTucAdmin(mockCtx, "shiro1"), true);
+  assert.equal(isTucAdmin(mockCtx, "random99"), false);
 });

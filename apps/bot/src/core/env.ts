@@ -6,6 +6,7 @@ export interface BotEnv {
   discordToken: string;
   clientId: string;
   ownerId: string;
+  adminIds: string[];
   databaseUrl: string;
   redisUrl: string | undefined;
   matchEngineUrl: string;
@@ -33,10 +34,16 @@ export function loadEnv(): BotEnv {
     return val;
   };
 
+  const adminIds = (process.env["ADMIN_IDS"] ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+
   return {
     discordToken: requireVar("DISCORD_TOKEN"),
     clientId: requireVar("DISCORD_CLIENT_ID"),
     ownerId: requireVar("OWNER_ID"),
+    adminIds,
     databaseUrl: requireVar("DATABASE_URL"),
     redisUrl: process.env["REDIS_URL"]?.trim() || undefined,
     matchEngineUrl: process.env["MATCH_ENGINE_URL"]?.trim() || "http://127.0.0.1:8080",

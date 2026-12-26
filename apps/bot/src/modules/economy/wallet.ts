@@ -11,6 +11,7 @@ import {
   formatRemaining,
   formatTuc,
   LUCK_EMOJI,
+  parsePositiveTuc,
   resolveBetInput,
   STREAK_EMOJI,
   STREAK_WINDOW_MS,
@@ -120,6 +121,41 @@ export async function runGive(ctx: BotContext, inv: EconInvocation, target: User
       `<@${inv.user.id}> sent ${formatTuc(parsed.bet)} to <@${target.id}>!\n\n` +
         `**Your Balance:** ${formatTuc(debit.balance)}\n` +
         `**${target.username}'s Balance:** ${formatTuc(recipientBal)}`,
+    );
+
+  await inv.reply({ embeds: [embed] });
+}
+
+/** Checks whether the caller is the bot owner or a configured admin (e.g., Shiro). */
+export function isTucAdmin(ctx: BotContext, userId: string): boolean {
+  return userId === ctx.env.ownerId || ctx.env.adminIds.includes(userId);
+}
+
+/** Admin-only grant command (`tuc add @user <amount>`) restricted to owner + configured admins. */
+export async function runAdminAddTuc(ctx: BotContext, inv: EconInvocation, target: User, rawAmount: string) {
+  if (!isTucAdmin(ctx, inv.user.id)) {
+    await inv.reply({ content: "❌ Only bot admins can use `tuc add`." });
+    return;
+  }
+  if (target.bot) {
+    await inv.reply({ content: "❌ Bots cannot hold **TUC**." });
+    return;
+  }
+
+  const maxGrant = 2_000_000_000;
+  const amount = parsePositiveTuc(rawAmount, maxGrant, maxGrant);
+  if (!amount) {
+    await inv.reply({ content: "❌ Enter a valid positive TUC amount (e.g. `1000`, `50k`, `5m`, max `2b`)." });
+    return;
+  }
+
+  const newBalance = await creditTuc(ctx, target.id, target.username, amount);
+  const embed = new EmbedBuilder()
+    .setTitle(`🛠️ Admin ${TUC_NAME} Grant`)
+    .setColor(0x22c55e)
+    .setDescription(
+      `<@${inv.user.id}> granted ${formatTuc(amount)} to <@${target.id}>!\n` +
+        `💰 **New Balance:** ${formatTuc(newBalance)}`,
     );
 
   await inv.reply({ embeds: [embed] });
