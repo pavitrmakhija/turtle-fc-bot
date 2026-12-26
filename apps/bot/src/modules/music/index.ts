@@ -18,7 +18,6 @@ export const musicModule: BotModule = {
     const action = match[1]?.toLowerCase();
     const folder = path.join(library, guild.id);
     if (action === "addtrack") {
-      if (!message.member?.permissions.has(PermissionFlagsBits.ManageGuild)) { await reply("Manage Server permission is required to add tracks."); return; }
       const file = message.attachments.first();
       const title = match[2]?.trim();
       if (!file || !title || !/^[\p{L}\p{N}][\p{L}\p{N} '()_-]{0,79}$/u.test(title) || !/\.(mp3|ogg|wav|m4a|flac)$/i.test(file.name) || file.size > 16 * 1024 * 1024) {
@@ -56,7 +55,7 @@ export const musicModule: BotModule = {
     const track = hits[0];
     if (!track) { const q = encodeURIComponent(query.slice(0,100));
       const services = [["YouTube","https://www.youtube.com/results?search_query="],["YouTube Music","https://music.youtube.com/search?q="],["Spotify","https://open.spotify.com/search/"],["Deezer","https://www.deezer.com/search/"],["Apple Music","https://music.apple.com/us/search?term="],["SoundCloud","https://soundcloud.com/search?q="]] as const;
-      await message.reply({content:"No library match. A server manager can add the audio once with t!addtrack <title>, or you can open a search below.", allowedMentions:{parse:[],repliedUser:false},components:[services.slice(0,3),services.slice(3)].map(group=>({type:1 as const,components:group.map(([label,url])=>({type:2 as const,style:5 as const,label,url:url+q}))}))}); return; }
+      await message.reply({content:"No library match. Anyone can add the audio once with t!addtrack <title>, or you can open a search below.", allowedMentions:{parse:[],repliedUser:false},components:[services.slice(0,3),services.slice(3)].map(group=>({type:1 as const,components:group.map(([label,url])=>({type:2 as const,style:5 as const,label,url:url+q}))}))}); return; }
     if (hits.length > 1) { await reply("Try a more specific title:\n" + hits.slice(0,8).map(f => path.parse(f).name).join("\n")); return; }
     session = sessions.get(guild.id);
     if (session) {
@@ -100,4 +99,5 @@ export const musicModule: BotModule = {
     }
   }
 };
+
 
