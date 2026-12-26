@@ -1,0 +1,10 @@
+{
+  "name": "turtle-fc-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root launcher for The Turtle Discord bot on Node.js panel hosts (e.g. bot-hosting.net)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  }
+}
