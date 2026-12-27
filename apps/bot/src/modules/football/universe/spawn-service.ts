@@ -1,0 +1,179 @@
+/**
+ * Stage 1: Weighted Football Player Spawn System with hints, normalized alias matching,
+ * rate-limiting against machine-speed guessing, expiry, atomic claims, and daily guaranteed drops.
+ */
+
+import { ECONOMY_CONFIG, SPAWN_RARITY_TABLES } from "./balance.js";
+import { normalizeText } from "../catalog.js";
+import type { FootballRepository, TxResult } from "./repository.js";
+import { pickOne, pickWeighted, type RngFn } from "./rng.js";
+import type {
+  ActiveSpawnData,
+  FootballRarity,
+  OwnedCardData,
+  PlayerTemplateData,
+  SpawnKind,
+} from "./types.js";
+
+const guessCooldowns = new Map<string, number>();
+
+/** Checks whether a user's guess matches a template's name, surname, or normalized aliases. */
+export function matchesTemplateGuess(guess: string, template: Pick<PlayerTemplateData, "name" | "aliases">): boolean {
+  const norm = normalizeText(guess);
+  if (norm.length < 2) return false;
+  const accepted = new Set<string>([
+    normalizeText(template.name),
+    ...template.aliases.map(normalizeText),
+  ]);
+  const parts = normalizeText(template.name).split(" ");
+  const lastName = parts[parts.length - 1];
+  if (lastName && lastName.length >= 4) accepted.add(lastName);
+  return accepted.has(norm);
+}
+
+/** Builds progressively clearer hints for an active spawn. */
+export function buildSpawnHint(template: PlayerTemplateData, hintLevel = 0): string {
+  const tokens = template.name.split(" ");
+  const masked = tokens
+    .map((word) => {
+      if (word.length <= 2) return word;
+      if (hintLevel >= 2) return word.slice(0, 2) + "_".repeat(word.length - 2);
+      return word[0] + "_".repeat(Math.max(1, word.length - 2)) + (hintLevel >= 1 ? word[word.length - 1] : "");
+    })
+    .join(" ");
+  const extras = [`Pos: ${template.primaryPos}`, `Nation: ${template.nationality}`, `League: ${template.league}`, `Rarity: ${template.rarity}`];
+  if (hintLevel >= 1) extras.push(`Club: ${template.club}`);
+  return `${extras.join(" • ")}\nHint: \`${masked}\``;
+}
+
+/** Rolls a player template using the configured weighted spawn table. */
+export function rollTemplateForSpawn(
+  templates: readonly PlayerTemplateData[],
+  kind: SpawnKind,
+  rng: RngFn = Math.random,
+  filter?: { club?: string | undefined; league?: string | undefined; eventOnly?: boolean | undefined },
+): PlayerTemplateData {
+  const filtered = templates.filter((t) => {
+    if (filter?.club && t.club.toLowerCase() !== filter.club.toLowerCase()) return false;
+    if (filter?.league && t.league.toLowerCase() !== filter.league.toLowerCase()) return false;
+    if (filter?.eventOnly && t.cardVersion !== "EVENT_EXCLUSIVE" && t.rarity !== "CHAMPION" && t.rarity !== "WORLD_CLASS") return false;
+    return true;
+  });
+  const pool = filtered.length > 0 ? filtered : templates;
+  const table = SPAWN_RARITY_TABLES[kind];
+  const entries = (Object.entries(table) as Array<[FootballRarity, number]>)
+    .filter(([r, w]) => w > 0 && pool.some((t) => t.rarity === r))
+    .map(([value, weight]) => ({ value, weight }));
+  const rarity = entries.length > 0 ? pickWeighted(entries, rng) : pool[0]!.rarity;
+  const candidates = pool.filter((t) => t.rarity === rarity);
+  return pickOne(candidates.length > 0 ? candidates : pool, rng);
+}
+
+/** Spawns a player into a channel using guild spawn config and returns spawn + template. */
+export async function createSpawnInChannel(
+  repo: FootballRepository,
+  guildId: string,
+  channelId: string,
+  kind: SpawnKind = "STANDARD",
+  options?: { club?: string; league?: string; ttlSec?: number; rng?: RngFn },
+): Promise<{ spawn: ActiveSpawnData; template: PlayerTemplateData }> {
+  const [cfg, templates] = await Promise.all([repo.getSpawnConfig(guildId), repo.listTemplates()]);
+  const template = rollTemplateForSpawn(templates, kind, options?.rng ?? Math.random, {
+    club: options?.club,
+    league: options?.league,
+    eventOnly: kind === "EVENT",
+  });
+  const ttl = options?.ttlSec ?? cfg.spawnTtlSec ?? ECONOMY_CONFIG.spawnDefaultTtlSec;
+  const spawn = await repo.createActiveSpawn({
+    guildId,
+    channelId,
+    messageId: null,
+    templateId: template.id,
+    spawnKind: kind,
+    hintLevel: kind === "MYSTERY" ? 0 : 1,
+    expiresAt: new Date(Date.now() + ttl * 1000),
+  });
+  return { spawn, template };
+}
+
+/** Checks anti-spam guessing cooldown; returns true if user is allowed to guess right now. */
+export function checkGuessRateLimit(userId: string, channelId: string, now = Date.now()): boolean {
+  const key = `${userId}:${channelId}`;
+  const last = guessCooldowns.get(key) ?? 0;
+  if (now - last < ECONOMY_CONFIG.guessCooldownSec * 1000) return false;
+  guessCooldowns.set(key, now);
+  return true;
+}
+
+export function resetGuessRateLimits(): void {
+  guessCooldowns.clear();
+}
+
+/** Atomically claims an active spawn if the normalized name guess matches. */
+export async function attemptClaimSpawn(
+  repo: FootballRepository,
+  channelId: string,
+  userId: string,
+  guess: string,
+  options?: { bypassRateLimit?: boolean; now?: number },
+): Promise<TxResult<{ spawn: ActiveSpawnData; card: OwnedCardData; template: PlayerTemplateData; coinsEarned: number }>> {
+  const club = await repo.getClub(userId);
+  if (!club) return { ok: false, error: "Found a club first with `/football start`!" };
+
+  if (!options?.bypassRateLimit && !checkGuessRateLimit(userId, channelId, options?.now)) {
+    return { ok: false, error: `Slow down! Wait ${ECONOMY_CONFIG.guessCooldownSec}s between guesses.` };
+  }
+
+  const spawn = await repo.getActiveSpawn(channelId);
+  if (!spawn) return { ok: false, error: "There is no active player spawn in this channel right now." };
+
+  const template = await repo.getTemplate(spawn.templateId);
+  if (!template) return { ok: false, error: "Spawned player template no longer exists." };
+
+  if (!matchesTemplateGuess(guess, template)) {
+    return { ok: false, error: `❌ **${guess}** isn't correct! Check the clues and try again.` };
+  }
+
+  const coinsEarned =
+    template.rarity === "LEGENDARY"
+      ? 250
+      : template.rarity === "WORLD_CLASS"
+        ? 180
+        : template.rarity === "CHAMPION"
+          ? 140
+          : 90;
+
+  const claimRes = await repo.claimSpawnAtomic(spawn.id, userId, coinsEarned);
+  if (!claimRes.ok) return { ok: false, error: claimRes.error };
+
+  return {
+    ok: true,
+    data: { spawn: claimRes.data!.spawn, card: claimRes.data!.card, template, coinsEarned },
+  };
+}
+
+/** Grants one guaranteed daily player acquisition so casual players always progress. */
+export async function claimDailyGuaranteedPlayer(
+  repo: FootballRepository,
+  userId: string,
+  rng: RngFn = Math.random,
+  now = new Date(),
+): Promise<TxResult<{ template: PlayerTemplateData; card: OwnedCardData }>> {
+  const club = await repo.getClub(userId);
+  if (!club) return { ok: false, error: "Found a club first with `/football start`!" };
+
+  const periodKey = now.toISOString().slice(0, 10);
+  const claimRes = await repo.claimRewardOnce(
+    userId,
+    "daily_player",
+    periodKey,
+    { COINS: 150, TRAINING_XP: 100 },
+    "DAILY_PLAYER_BONUS",
+  );
+  if (!claimRes.ok) return { ok: false, error: "You already claimed today's guaranteed player! Come back after 00:00 UTC." };
+
+  const templates = await repo.listTemplates();
+  const template = rollTemplateForSpawn(templates, "RARE", rng);
+  const card = await repo.grantCard(userId, template.id, "DAILY_GUARANTEED");
+  return { ok: true, data: { template, card } };
+}
