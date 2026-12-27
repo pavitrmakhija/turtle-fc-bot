@@ -6,7 +6,6 @@ import { loadEnv } from "./core/env.js";
 import { createStore } from "./core/store.js";
 import type { BotContext } from "./core/types.js";
 import { startLotterySweeper } from "./modules/economy/lottery.js";
-import { startFootballSweeper } from "./modules/football/universe/commands/interactions.js";
 import { startTempBanSweeper } from "./modules/moderation/tempban-sweeper.js";
 import { buildModuleRegistry } from "./registry.js";
 
@@ -39,7 +38,6 @@ async function main() {
 
   let tempBanTimer: NodeJS.Timeout | undefined;
   let lotteryTimer: NodeJS.Timeout | undefined;
-  let footballTimer: NodeJS.Timeout | undefined;
   client.once(Events.ClientReady, (readyClient) => {
     console.log(`🐢 The Turtle is online as ${readyClient.user.tag}`);
     console.log(
@@ -50,7 +48,6 @@ async function main() {
     );
     tempBanTimer = startTempBanSweeper(ctx);
     lotteryTimer = startLotterySweeper(ctx);
-    footballTimer = startFootballSweeper(ctx);
   });
 
   client.on(Events.InteractionCreate, (interaction) => {
@@ -65,7 +62,6 @@ async function main() {
     console.log("🐢 Shutdown | Disconnecting");
     if (tempBanTimer) clearInterval(tempBanTimer);
     if (lotteryTimer) clearInterval(lotteryTimer);
-    if (footballTimer) clearInterval(footballTimer);
     client.destroy();
     await store.close();
     await prisma.$disconnect();

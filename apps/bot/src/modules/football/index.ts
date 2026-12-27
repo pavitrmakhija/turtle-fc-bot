@@ -1,25 +1,32 @@
 import type { BotModule } from "../../core/types.js";
-import { FOOTBALL_UNIVERSE_COMMANDS } from "./universe/commands/index.js";
-import {
-  handleUniverseButton,
-  handleUniverseModal,
-  handleUniverseSpawnMessage,
-} from "./universe/commands/interactions.js";
+import { draftCommand, handleDraftButton, handleDraftSelect, teamCommand } from "./draft.js";
+import { duelCommand, handleDuelButton } from "./duel.js";
+import { handleDuelJoinMessage, handleDuelLobbyButton } from "./duel-lobby.js";
+import { managerCommand } from "./managers.js";
+import { handleRealDuelButton } from "./real-duel.js";
 
-/** Fifth category of The Turtle: Football Club Universe (/football, /fsquad, /fmatch, /fshop, /fadmin). */
 export const footballModule: BotModule = {
   id: "football",
-  name: "⚽ Football Club Universe",
-  description:
-    "Found your club, collect cards, fill Football Dex, build 11+5 squads, train & rank up, play live H2H & Chance Circuit, trade, and enter tournaments",
-  commands: FOOTBALL_UNIVERSE_COMMANDS,
+  name: "⚽ Ultimate XI & Stadium Duels",
+  description: "Build your 11-player Ultimate XI, equip Managers, and battle in 1v1–5v5 Simulation & Real-Duels",
+  commands: [
+    draftCommand,
+    teamCommand,
+    managerCommand,
+    duelCommand,
+  ],
   async onButton(interaction, ctx) {
-    return handleUniverseButton(interaction, ctx);
+    if (await handleDraftButton(interaction, ctx)) return true;
+    if (await handleDuelLobbyButton(interaction, ctx)) return true;
+    if (await handleRealDuelButton(interaction, ctx)) return true;
+    if (await handleDuelButton(interaction, ctx)) return true;
+    return false;
   },
-  async onModal(interaction, ctx) {
-    return handleUniverseModal(interaction, ctx);
+  async onStringSelect(interaction, ctx) {
+    if (await handleDraftSelect(interaction, ctx)) return true;
+    return false;
   },
   async onMessage(message, ctx) {
-    await handleUniverseSpawnMessage(message, ctx);
+    await handleDuelJoinMessage(message, ctx);
   },
 };

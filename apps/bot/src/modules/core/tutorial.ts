@@ -166,7 +166,7 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
           "🛡️ **Moderation** *(Live)* — 21 commands + `-m` / `@Bot` aliases\n" +
           "🎵 **Music** *(Live by Shiro)* — Voice playback & lookups\n" +
           "🪙 **Economy (TUC)** *(Live)* — OwO-style wallet, quests & 6 games\n" +
-          "⚽ **FTBL** *(Live)* — Football Club Universe: cards, Dex, 11+5 squads, live H2H, Chance Circuit & market\n" +
+          "⚽ **FTBL** *(Soon)* — Cards, packs, squads, duels & clubs\n" +
           "🎮 **Others** *(Live)* — 24 Fizbo server & quick mini-games (`Mafia`, `GeoGuessr`, `Fast Click`)",
       )
       .setFooter({ text: "Tap a button below • Moderation supports /cmd, -m alias, & @Turtle alias" }),
@@ -182,15 +182,9 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
           "`t!lyrics [song]` · `t!searchlyrics <text>` · `t!leave`",
       ),
     ftbl: new EmbedBuilder()
-      .setTitle("⚽ FTBL — Football Club Universe (Live!)")
+      .setTitle("⚽ FTBL Section")
       .setColor(0x22c55e)
-      .setDescription(
-        "`/football` — `start`, `club`, `profile`, `dex`, `collection`, `player`, `claim`, `train`, `rankup`, `circuit`, `rewards`, `events`, `leaderboard`\n" +
-          "`/fsquad` — `view`, `formation`, `optimize`, `edit`, `tactics`, `save`\n" +
-          "`/fmatch` — `cpu`, `challenge`, `friendly`, `ranked`, `status`, `tournament`\n" +
-          "`/fshop` — `store`, `pack`, `market`, `sell`, `buy`, `trade`\n" +
-          "`/fadmin` — `spawn_config`, `drop`, `event_toggle`, `pause`, `logs`",
-      ),
+      .setDescription("Player cards, packs, Ultimate XI squads, 1v1–5v5 duels & Pro Clubs — opening soon!"),
     others: new EmbedBuilder()
       .setTitle("🎮 Others — Fizbo Mini-Games (24 Games Live!)")
       .setColor(0xa855f7)

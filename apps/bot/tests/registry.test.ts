@@ -9,10 +9,10 @@ import {
   parseDurationSeconds,
 } from "../src/modules/moderation/helpers.js";
 
-test("buildModuleRegistry exposes core, moderation, music, economy, minigames, and football while keeping legacy modes hidden", () => {
+test("buildModuleRegistry exposes core, moderation, music, economy, and minigames while keeping legacy modes hidden", () => {
   const registry = buildModuleRegistry();
   const moduleIds = registry.getModules().map((m) => m.id);
-  assert.deepEqual(moduleIds, ["core", "moderation", "music", "economy", "minigames", "football"]);
+  assert.deepEqual(moduleIds, ["core", "moderation", "music", "economy", "minigames"]);
 
   const modMod = registry.getModules().find((m) => m.id === "moderation")!;
   assert.equal(modMod.name, "🛡️ Moderation");
@@ -20,18 +20,10 @@ test("buildModuleRegistry exposes core, moderation, music, economy, minigames, a
   const econMod = registry.getModules().find((m) => m.id === "economy")!;
   assert.equal(econMod.name, "🪙 Economy (TUC)");
 
-  const fbMod = registry.getModules().find((m) => m.id === "football")!;
-  assert.equal(fbMod.name, "⚽ Football Club Universe");
-
   const names = new Set(registry.getCommandJSON().map((c) => c.name));
   assert.ok(names.has("tfc"));
   assert.ok(names.has("help"));
   assert.ok(names.has("ping"));
-  assert.ok(names.has("football"));
-  assert.ok(names.has("fsquad"));
-  assert.ok(names.has("fmatch"));
-  assert.ok(names.has("fshop"));
-  assert.ok(names.has("fadmin"));
   assert.ok(!names.has("music"));
 
   for (const modCmd of [
