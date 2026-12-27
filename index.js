@@ -36,6 +36,63 @@ function run(cmd, cwd) {
   execSync(cmd, { cwd, stdio: "inherit", env: process.env });
 }
 
+function findTypescript(dir, rootDir) {
+  for (const base of [dir, path.join(rootDir, "apps", "bot"), path.join(rootDir, "packages", "database")]) {
+    const entry = path.join(base, "node_modules", "typescript");
+    try {
+      if (fs.existsSync(path.join(entry, "package.json"))) return require(entry);
+    } catch { /* try next candidate */ }
+  }
+  return null;
+}
+
+/**
+ * Low-memory TypeScript -> ESM JavaScript transpiler for runtime containers.
+ * Avoids 600MB+ full-program `tsc` OOM kills on small VPS/Bot-Hosting containers
+ * while full type safety is enforced in CI and local `npm run build` / `tsc --noEmit`.
+ */
+function transpilePackage(dir, rootDir) {
+  const ts = findTypescript(dir, rootDir);
+  if (!ts) {
+    run("npm run build --silent", dir);
+    return;
+  }
+  const srcRoot = path.join(dir, "src");
+  const distRoot = path.join(dir, "dist");
+  const compilerOptions = {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler ?? ts.ModuleResolutionKind.NodeNext,
+    target: ts.ScriptTarget.ES2023,
+    verbatimModuleSyntax: true,
+    isolatedModules: true,
+    declaration: false,
+    sourceMap: false,
+  };
+
+  let count = 0;
+  function walk(cur) {
+    for (const ent of fs.readdirSync(cur, { withFileTypes: true })) {
+      const full = path.join(cur, ent.name);
+      if (ent.isDirectory()) {
+        walk(full);
+      } else if (ent.name.endsWith(".ts") && !ent.name.endsWith(".d.ts")) {
+        const rel = path.relative(srcRoot, full).replace(/\.ts$/, ".js");
+        const out = path.join(distRoot, rel);
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        const { outputText } = ts.transpileModule(fs.readFileSync(full, "utf8"), {
+          fileName: full,
+          compilerOptions,
+        });
+        fs.writeFileSync(out, outputText);
+        count++;
+      }
+    }
+  }
+  fs.rmSync(distRoot, { recursive: true, force: true });
+  walk(srcRoot);
+  console.log(`🐢 Build | ${path.basename(dir)} | transpiled ${count} files`);
+}
+
 function ensureDeps(dir) {
   const nm = path.join(dir, "node_modules");
   const stamp = path.join(nm, ".deps_hash");
@@ -108,7 +165,7 @@ function main() {
   }
   if (reusable) console.log("🐢 Build | Using compiled files for this revision");
   else {
-    for (const dir of dirs) run("npm run build --silent",dir);
+    for (const dir of dirs) transpilePackage(dir, rootDir);
     fs.writeFileSync(stamp,key);
   }
 
