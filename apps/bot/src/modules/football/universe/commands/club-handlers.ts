@@ -34,12 +34,11 @@ export async function handleClubSubcommand(
       .setTitle("⚽ Football Club Universe — Command Guide")
       .setColor(0x22c55e)
       .setDescription(
-        "**Start & Club:** `/football start`, `/football club`, `/football profile`\n" +
-          "**Collect & Dex:** `/football dex`, `/football collection`, `/football player`, `/football claim`\n" +
-          "**Squad & Growth:** `/football squad view|formation|optimize|edit|tactics|save`, `/football train`, `/football rankup`\n" +
-          "**Matches & Modes:** `/football match cpu|challenge|friendly|ranked|status`, `/football circuit`\n" +
-          "**Economy & Market:** `/football store`, `/football pack`, `/football rewards`, `/football market`, `/football sell`, `/football buy`, `/football trade`\n" +
-          "**Compete:** `/football events`, `/football tournament`, `/football leaderboard`",
+        "**Club & Collect (`/football`):** `start`, `club`, `profile`, `dex`, `collection`, `player`, `claim`, `train`, `rankup`, `circuit`, `rewards`, `events`, `leaderboard`\n" +
+          "**Squad (`/fsquad`):** `view`, `formation`, `optimize`, `edit`, `tactics`, `save`\n" +
+          "**Matches (`/fmatch`):** `cpu`, `challenge`, `friendly`, `ranked`, `status`, `tournament`\n" +
+          "**Economy (`/fshop`):** `store`, `pack`, `market`, `sell`, `buy`, `trade`\n" +
+          "**Admin (`/fadmin`):** `spawn_config`, `drop`, `event_toggle`, `pause`, `logs`",
       )
       .setFooter({ text: "Pure skill & tactics • Earned currency only • Zero card destruction on Breakthrough" });
     await interaction.reply({ embeds: [embed], ephemeral: true });

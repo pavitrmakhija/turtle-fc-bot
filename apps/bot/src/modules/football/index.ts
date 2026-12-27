@@ -1,18 +1,18 @@
 import type { BotModule } from "../../core/types.js";
-import { footballUniverseCommand } from "./universe/commands/index.js";
+import { FOOTBALL_UNIVERSE_COMMANDS } from "./universe/commands/index.js";
 import {
   handleUniverseButton,
   handleUniverseModal,
   handleUniverseSpawnMessage,
 } from "./universe/commands/interactions.js";
 
-/** Fifth category of The Turtle: Football Club Universe (/football). */
+/** Fifth category of The Turtle: Football Club Universe (/football, /fsquad, /fmatch, /fshop, /fadmin). */
 export const footballModule: BotModule = {
   id: "football",
   name: "⚽ Football Club Universe",
   description:
     "Found your club, collect cards, fill Football Dex, build 11+5 squads, train & rank up, play live H2H & Chance Circuit, trade, and enter tournaments",
-  commands: [footballUniverseCommand],
+  commands: FOOTBALL_UNIVERSE_COMMANDS,
   async onButton(interaction, ctx) {
     return handleUniverseButton(interaction, ctx);
   },

@@ -185,13 +185,11 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
       .setTitle("⚽ FTBL — Football Club Universe (Live!)")
       .setColor(0x22c55e)
       .setDescription(
-        "`/football start` · `/football club` · `/football profile` — Create & customize your club\n" +
-          "`/football dex` · `/football collection` · `/football player` · `/football claim` — Collect & Football Dex\n" +
-          "`/football squad view|formation|optimize|edit|tactics|save` — 11+5 Builder & Chemistry\n" +
-          "`/football train` · `/football rankup` — Specialization, Rank Tokens & Breakthrough\n" +
-          "`/football match cpu|challenge|friendly|ranked|status` · `/football circuit` — Live H2H & Chance Circuit\n" +
-          "`/football store` · `/football pack` · `/football market` · `/football sell` · `/football buy` · `/football trade`\n" +
-          "`/football rewards` · `/football events` · `/football tournament` · `/football leaderboard`",
+        "`/football` — `start`, `club`, `profile`, `dex`, `collection`, `player`, `claim`, `train`, `rankup`, `circuit`, `rewards`, `events`, `leaderboard`\n" +
+          "`/fsquad` — `view`, `formation`, `optimize`, `edit`, `tactics`, `save`\n" +
+          "`/fmatch` — `cpu`, `challenge`, `friendly`, `ranked`, `status`, `tournament`\n" +
+          "`/fshop` — `store`, `pack`, `market`, `sell`, `buy`, `trade`\n" +
+          "`/fadmin` — `spawn_config`, `drop`, `event_toggle`, `pause`, `logs`",
       ),
     others: new EmbedBuilder()
       .setTitle("🎮 Others — Fizbo Mini-Games (24 Games Live!)")

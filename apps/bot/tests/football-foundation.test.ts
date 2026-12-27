@@ -19,8 +19,15 @@ import {
   updateActiveSquad,
   validateSquadAssignments,
 } from "../src/modules/football/universe/squad-service.js";
-import { buildFootballSlashCommand } from "../src/modules/football/universe/commands/schema.js";
+import { buildModuleRegistry } from "../src/registry.js";
 import { renderUniverseCardPng } from "../src/modules/football/universe/renderer.js";
+
+function discordCommandCharLen(obj: { name?: string; description?: string; value?: unknown; options?: unknown[]; choices?: Array<{ name?: string; value?: unknown }> }): number {
+  let total = (obj.name?.length ?? 0) + (obj.description?.length ?? 0) + (obj.value !== undefined ? String(obj.value).length : 0);
+  for (const o of (obj.options ?? []) as typeof obj[]) total += discordCommandCharLen(o);
+  for (const ch of obj.choices ?? []) total += (ch.name?.length ?? 0) + (ch.value !== undefined ? String(ch.value).length : 0);
+  return total;
+}
 
 async function setupRepo() {
   const repo = new MemoryFootballRepository();
@@ -28,10 +35,14 @@ async function setupRepo() {
   return repo;
 }
 
-test("/football slash command stays within Discord's 25 top-level option limit", () => {
-  const json = buildFootballSlashCommand();
-  assert.equal(json.name, "football");
-  assert.ok((json.options?.length ?? 0) <= 25, `Too many options: ${json.options?.length}`);
+test("all registered slash commands satisfy Discord API limits (<=4000 chars, <=25 options)", () => {
+  const cmds = buildModuleRegistry().getCommandJSON();
+  assert.ok(cmds.length <= 100, `Too many top-level commands: ${cmds.length}`);
+  for (const cmd of cmds) {
+    const len = discordCommandCharLen(cmd);
+    assert.ok(len <= 4000, `/${cmd.name} exceeds Discord 4000-char limit (${len})`);
+    assert.ok((cmd.options?.length ?? 0) <= 25, `/${cmd.name} exceeds 25 options`);
+  }
   assert.equal(FORMATION_NAMES.length, 8);
 });
 
