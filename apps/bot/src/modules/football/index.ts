@@ -1,32 +1,29 @@
 import type { BotModule } from "../../core/types.js";
-import { draftCommand, handleDraftButton, handleDraftSelect, teamCommand } from "./draft.js";
-import { duelCommand, handleDuelButton } from "./duel.js";
-import { handleDuelJoinMessage, handleDuelLobbyButton } from "./duel-lobby.js";
-import { managerCommand } from "./managers.js";
-import { handleRealDuelButton } from "./real-duel.js";
+import { FOOTBALL_UNIVERSE_COMMANDS } from "./universe/commands/index.js";
+import {
+  handleUniverseButton,
+  handleUniverseModal,
+  handleUniverseSelect,
+  handleUniverseSpawnMessage,
+} from "./universe/commands/interactions.js";
 
+/** Fifth category of The Turtle: Football Club Universe (/football, /fsquad, /fmatch, /fshop, /fadmin). */
 export const footballModule: BotModule = {
   id: "football",
-  name: "⚽ Ultimate XI & Stadium Duels",
-  description: "Build your 11-player Ultimate XI, equip Managers, and battle in 1v1–5v5 Simulation & Real-Duels",
-  commands: [
-    draftCommand,
-    teamCommand,
-    managerCommand,
-    duelCommand,
-  ],
+  name: "⚽ Football Club Universe",
+  description:
+    "Found your club, collect cards, fill Football Dex, build 11+5 squads, train & rank up, play live H2H & Chance Circuit, trade, and enter tournaments",
+  commands: FOOTBALL_UNIVERSE_COMMANDS,
   async onButton(interaction, ctx) {
-    if (await handleDraftButton(interaction, ctx)) return true;
-    if (await handleDuelLobbyButton(interaction, ctx)) return true;
-    if (await handleRealDuelButton(interaction, ctx)) return true;
-    if (await handleDuelButton(interaction, ctx)) return true;
-    return false;
+    return handleUniverseButton(interaction, ctx);
   },
   async onStringSelect(interaction, ctx) {
-    if (await handleDraftSelect(interaction, ctx)) return true;
-    return false;
+    return handleUniverseSelect(interaction, ctx);
+  },
+  async onModal(interaction, ctx) {
+    return handleUniverseModal(interaction, ctx);
   },
   async onMessage(message, ctx) {
-    await handleDuelJoinMessage(message, ctx);
+    await handleUniverseSpawnMessage(message, ctx);
   },
 };
