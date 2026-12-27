@@ -2,6 +2,7 @@
  * Prisma repository operations for Catalog, Club, Wallet, Cards, Dex, Squads, and Spawns.
  */
 
+import crypto from "node:crypto";
 import type { Prisma, PrismaClient } from "@turtle/database";
 import { ECONOMY_CONFIG } from "./balance.js";
 import {
@@ -25,11 +26,14 @@ import type {
   TacticPresetData,
 } from "./types.js";
 
+let templatesCache: PlayerTemplateData[] | null = null;
+
 export function createClubRepoOps(prisma: PrismaClient) {
   return {
     async ensureTemplatesSeeded(templates: readonly PlayerTemplateData[]) {
       const existingCount = await prisma.playerTemplate.count();
       if (existingCount >= templates.length) return;
+      templatesCache = null;
       await prisma.playerTemplate.createMany({
         data: templates.map((t) => ({
           id: t.id, basePlayerId: t.basePlayerId, slug: t.slug, name: t.name, aliases: t.aliases,
@@ -48,13 +52,17 @@ export function createClubRepoOps(prisma: PrismaClient) {
     },
 
     async getTemplate(id: string) {
+      if (templatesCache) return templatesCache.find((t) => t.id === id) ?? null;
       const r = await prisma.playerTemplate.findUnique({ where: { id } });
       return r ? mapTemplateRow(r as unknown as Record<string, unknown>) : null;
     },
 
     async listTemplates() {
+      if (templatesCache) return templatesCache;
       const rows = await prisma.playerTemplate.findMany();
-      return rows.map((r) => mapTemplateRow(r as unknown as Record<string, unknown>));
+      const mapped = rows.map((r) => mapTemplateRow(r as unknown as Record<string, unknown>));
+      if (mapped.length > 0) templatesCache = mapped;
+      return mapped;
     },
 
     async getClub(userId: string) {
@@ -80,16 +88,22 @@ export function createClubRepoOps(prisma: PrismaClient) {
           });
           const wRes = await applyWalletDeltaTx(tx, club.userId, starterWallet, "STARTER_GRANT");
           if (!wRes.ok) throw new Error(wRes.error);
-          const cards: OwnedCardData[] = [];
-          for (const st of starterTemplates) {
-            const c = await tx.ownedCard.create({ data: cardCreateInput(club.userId, st.templateId, st.acquiredVia) });
-            cards.push(mapCardRow(c as unknown as Record<string, unknown>));
-            await tx.dexDiscovery.upsert({
-              where: { userId_templateId: { userId: club.userId, templateId: st.templateId } },
-              update: {},
-              create: { userId: club.userId, templateId: st.templateId, source: st.acquiredVia },
-            });
-          }
+          const cardInputs = starterTemplates.map((st) => ({
+            id: `fc_${crypto.randomUUID().replaceAll("-", "")}`,
+            ...cardCreateInput(club.userId, st.templateId, st.acquiredVia),
+          }));
+          await tx.ownedCard.createMany({ data: cardInputs });
+          await tx.dexDiscovery.createMany({
+            data: starterTemplates.map((st) => ({
+              userId: club.userId,
+              templateId: st.templateId,
+              source: st.acquiredVia,
+            })),
+            skipDuplicates: true,
+          });
+          const cardRows = await tx.ownedCard.findMany({ where: { id: { in: cardInputs.map((c) => c.id) } } });
+          const byId = new Map(cardRows.map((c) => [c.id, mapCardRow(c as unknown as Record<string, unknown>)]));
+          const cards: OwnedCardData[] = cardInputs.map((c) => byId.get(c.id)!).filter(Boolean);
           await tx.footballSquadPreset.create({
             data: {
               userId: club.userId, slotNumber: preset.slotNumber, name: preset.name, formation: preset.formation,
@@ -98,7 +112,7 @@ export function createClubRepoOps(prisma: PrismaClient) {
               slots: {
                 create: preset.slots.map((s, idx) => ({
                   slotIndex: s.slotIndex, slotLabel: s.slotLabel, roleGroup: s.roleGroup,
-                  ownedCardId: cards[idx]?.id ?? s.ownedCardId,
+                  ownedCardId: cardInputs[idx]?.id ?? s.ownedCardId,
                 })),
               },
             },

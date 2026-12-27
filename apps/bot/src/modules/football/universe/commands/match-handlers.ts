@@ -34,6 +34,7 @@ import {
 } from "../match-service.js";
 import type { FootballRepository } from "../repository.js";
 import { randomSeed } from "../rng.js";
+import { respond } from "./reply.js";
 
 interface CircuitSession {
   ownerId: string;
@@ -61,11 +62,11 @@ export async function handleMatchGroup(
       cpuOpponent: { key: cpu.key, name: cpu.name, ovr: cpu.ovr, tactics: cpu.tactics },
     });
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction, { content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
     const view = buildLiveMatchView(res.data, res.data.stateJson as LiveMatchState);
-    await interaction.reply({ embeds: [view.embed], components: view.components });
+    await respond(interaction, { embeds: [view.embed], components: view.components });
     return;
   }
 
@@ -78,11 +79,11 @@ export async function handleMatchGroup(
       knockout: sub === "challenge",
     });
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction, { content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
     const view = buildLiveMatchView(res.data, res.data.stateJson as LiveMatchState);
-    await interaction.reply({
+    await respond(interaction, {
       content: `<@${userId}> vs <@${opp.id}> — Lock your private decisions below!`,
       embeds: [view.embed],
       components: view.components,
@@ -93,7 +94,7 @@ export async function handleMatchGroup(
   if (sub === "ranked") {
     const res = await joinMatchmakingQueue(repo, guildId, userId, "RANKED");
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction, { content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
     if (res.data.matched && res.data.opponentUserId) {
@@ -102,30 +103,30 @@ export async function handleMatchGroup(
         homeUserId: userId, awayUserId: res.data.opponentUserId,
       });
       if (!mRes.ok || !mRes.data) {
-        await interaction.reply({ content: `❌ ${mRes.error}`, ephemeral: true });
+        await respond(interaction, { content: `❌ ${mRes.error}`, ephemeral: true });
         return;
       }
       const view = buildLiveMatchView(mRes.data, mRes.data.stateJson as LiveMatchState);
-      await interaction.reply({
+      await respond(interaction, {
         content: `🔥 **Ranked Match Found!** <@${userId}> vs <@${res.data.opponentUserId}>`,
         embeds: [view.embed],
         components: view.components,
       });
       return;
     }
-    await interaction.reply({ content: `⏳ Queued for Ranked H2H (\`${res.data.queueSize}\` waiting). ${res.data.offerCpuLabel ?? ""}`, ephemeral: true });
+    await respond(interaction, { content: `⏳ Queued for Ranked H2H (\`${res.data.queueSize}\` waiting). ${res.data.offerCpuLabel ?? ""}`, ephemeral: true });
     return;
   }
 
   if (sub === "status") {
     const active = (await repo.listActiveMatches(guildId)).filter((m) => m.homeUserId === userId || m.awayUserId === userId);
     if (active.length === 0) {
-      await interaction.reply({ content: "No active matches right now. Start one with `/fmatch cpu`!", ephemeral: true });
+      await respond(interaction, { content: "No active matches right now. Start one with `/fmatch cpu`!", ephemeral: true });
       return;
     }
     const first = active[0]!;
     const view = buildLiveMatchView(first, first.stateJson as LiveMatchState);
-    await interaction.reply({ embeds: [view.embed], components: view.components, ephemeral: true });
+    await respond(interaction, { embeds: [view.embed], components: view.components, ephemeral: true });
   }
 }
 
@@ -141,19 +142,19 @@ export async function handleCircuitCommand(interaction: ChatInputCommandInteract
   const opp = interaction.options.getUser("opponent");
   const club = await repo.getClub(userId);
   if (!club) {
-    await interaction.reply({ content: "❌ Found a club first with `/football start`!", ephemeral: true });
+    await respond(interaction, { content: "❌ Found a club first with `/football start`!", ephemeral: true });
     return;
   }
 
   const seed = randomSeed();
   if (opp) {
     if (opp.id === userId || opp.bot) {
-      await interaction.reply({ content: "❌ Pick a human manager to challenge!", ephemeral: true });
+      await respond(interaction, { content: "❌ Pick a human manager to challenge!", ephemeral: true });
       return;
     }
     const oppClub = await repo.getClub(opp.id);
     if (!oppClub) {
-      await interaction.reply({ content: `❌ **${opp.username}** hasn't founded a club yet.`, ephemeral: true });
+      await respond(interaction, { content: `❌ **${opp.username}** hasn't founded a club yet.`, ephemeral: true });
       return;
     }
     const [ownA, ownB] = await Promise.all([getOwnedCardViews(repo, userId), getOwnedCardViews(repo, opp.id)]);
@@ -167,7 +168,7 @@ export async function handleCircuitCommand(interaction: ChatInputCommandInteract
     activeCircuits.set(idB, { ownerId: opp.id, run: runB, strikerStats: topAttackerStats(ownB), h2hKey, expiresAt: Date.now() + 15 * 60_000 });
     const vA = buildCircuitView(userId, idA, runA);
     const vB = buildCircuitView(opp.id, idB, runB);
-    await interaction.reply({ content: `⚡ **H2H Chance Circuit!** <@${userId}> vs <@${opp.id}> — same 10 scenarios!`, embeds: [vA.embed], components: vA.components });
+    await respond(interaction, { content: `⚡ **H2H Chance Circuit!** <@${userId}> vs <@${opp.id}> — same 10 scenarios!`, embeds: [vA.embed], components: vA.components });
     await interaction.followUp({ content: `<@${opp.id}>'s Circuit Board:`, embeds: [vB.embed], components: vB.components });
     return;
   }
@@ -176,7 +177,7 @@ export async function handleCircuitCommand(interaction: ChatInputCommandInteract
   const run = initCircuitRun(seed, 5);
   activeCircuits.set(runId, { ownerId: userId, run, strikerStats: topAttackerStats(await getOwnedCardViews(repo, userId)), expiresAt: Date.now() + 15 * 60_000 });
   const view = buildCircuitView(userId, runId, run);
-  await interaction.reply({ embeds: [view.embed], components: view.components });
+  await respond(interaction, { embeds: [view.embed], components: view.components });
 }
 
 function buildReportEmbed(state: LiveMatchState, r: NonNullable<Awaited<ReturnType<typeof submitMatchDecision>>["data"]>["report"]) {

@@ -28,6 +28,7 @@ import type {
   TeamMentality,
   TrainingFocus,
 } from "../types.js";
+import { respond } from "./reply.js";
 
 export async function handleSquadGroup(
   sub: string,
@@ -37,19 +38,19 @@ export async function handleSquadGroup(
   const userId = interaction.user.id;
   const club = await repo.getClub(userId);
   if (!club) {
-    await interaction.reply({ content: "❌ Found a club first with `/football start`!", ephemeral: true });
+    await respond(interaction,{ content: "❌ Found a club first with `/football start`!", ephemeral: true });
     return;
   }
 
   if (sub === "view") {
     const ev = await getActiveSquadEvaluation(repo, userId);
     if (!ev.ok || !ev.data) {
-      await interaction.reply({ content: `❌ ${ev.error}`, ephemeral: true });
+      await respond(interaction,{ content: `❌ ${ev.error}`, ephemeral: true });
       return;
     }
     const png = renderUniversePitchPng(club.name, ev.data);
     const embed = buildSquadEmbed(`${club.badge} ${club.name}`, ev.data, Boolean(png));
-    await interaction.reply(png ? { embeds: [embed], files: [new AttachmentBuilder(png, { name: "squad.png" })] } : { embeds: [embed] });
+    await respond(interaction,png ? { embeds: [embed], files: [new AttachmentBuilder(png, { name: "squad.png" })] } : { embeds: [embed] });
     return;
   }
 
@@ -59,10 +60,10 @@ export async function handleSquadGroup(
     const slots = autoBuildSquadSlots(views, shape, "TACTICAL_FIT");
     const res = await updateActiveSquad(repo, userId, { formation: shape, slots });
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction,{ content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
-    await interaction.reply({ embeds: [buildSquadEmbed(`${club.badge} ${club.name}`, res.data, false)] });
+    await respond(interaction,{ embeds: [buildSquadEmbed(`${club.badge} ${club.name}`, res.data, false)] });
     return;
   }
 
@@ -70,17 +71,17 @@ export async function handleSquadGroup(
     const mode = interaction.options.getString("mode", true) as "OVR" | "TACTICAL_FIT";
     const cur = await getActiveSquadEvaluation(repo, userId);
     if (!cur.ok || !cur.data) {
-      await interaction.reply({ content: `❌ ${cur.error}`, ephemeral: true });
+      await respond(interaction,{ content: `❌ ${cur.error}`, ephemeral: true });
       return;
     }
     const views = await getOwnedCardViews(repo, userId);
     const slots = autoBuildSquadSlots(views, cur.data.preset.formation, mode);
     const res = await updateActiveSquad(repo, userId, { slots });
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction,{ content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
-    await interaction.reply({ content: `⚡ Auto-built for **${mode === "OVR" ? "Max OVR" : "Tactical Fit"}**!`, embeds: [buildSquadEmbed(`${club.badge} ${club.name}`, res.data, false)] });
+    await respond(interaction,{ content: `⚡ Auto-built for **${mode === "OVR" ? "Max OVR" : "Tactical Fit"}**!`, embeds: [buildSquadEmbed(`${club.badge} ${club.name}`, res.data, false)] });
     return;
   }
 
@@ -90,7 +91,7 @@ export async function handleSquadGroup(
     const cur = await getActiveSquadEvaluation(repo, userId);
     const card = (await getOwnedCardViews(repo, userId)).find((c) => c.id === cardId);
     if (!cur.ok || !cur.data || !card) {
-      await interaction.reply({ content: "❌ Invalid squad or owned card ID.", ephemeral: true });
+      await respond(interaction,{ content: "❌ Invalid squad or owned card ID.", ephemeral: true });
       return;
     }
     const nextSlots = cur.data.preset.slots.filter((s) => s.slotIndex !== slotIdx && s.ownedCardId !== card.id);
@@ -102,10 +103,10 @@ export async function handleSquadGroup(
     });
     const res = await updateActiveSquad(repo, userId, { slots: nextSlots });
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction,{ content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
-    await interaction.reply({ content: `✅ Placed **${card.template.name}** into slot \`${slotIdx}\`.`, embeds: [buildSquadEmbed(`${club.badge} ${club.name}`, res.data, false)], ephemeral: true });
+    await respond(interaction,{ content: `✅ Placed **${card.template.name}** into slot \`${slotIdx}\`.`, embeds: [buildSquadEmbed(`${club.badge} ${club.name}`, res.data, false)], ephemeral: true });
     return;
   }
 
@@ -118,10 +119,10 @@ export async function handleSquadGroup(
       ...(interaction.options.getString("line") ? { defensiveLine: interaction.options.getString("line") as DefensiveLine } : {}),
     });
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction,{ content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
-    await interaction.reply({ content: "✅ Tactics updated!", embeds: [buildSquadEmbed(`${club.badge} ${club.name}`, res.data, false)], ephemeral: true });
+    await respond(interaction,{ content: "✅ Tactics updated!", embeds: [buildSquadEmbed(`${club.badge} ${club.name}`, res.data, false)], ephemeral: true });
     return;
   }
 
@@ -130,10 +131,10 @@ export async function handleSquadGroup(
     const name = interaction.options.getString("name") ?? `Preset ${slotNumber}`;
     const res = await updateActiveSquad(repo, userId, { slotNumber, name });
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction,{ content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
-    await interaction.reply({ content: `💾 Saved & activated squad preset **#${slotNumber} — ${res.data.preset.name}**.`, ephemeral: true });
+    await respond(interaction,{ content: `💾 Saved & activated squad preset **#${slotNumber} — ${res.data.preset.name}**.`, ephemeral: true });
     return;
   }
 
@@ -146,7 +147,7 @@ export async function handleSquadGroup(
     const cor = interaction.options.getString("corner")?.trim();
     for (const id of [cap, pen, fk, cor]) {
       if (id && !ids.has(id)) {
-        await interaction.reply({ content: `❌ Card \`${id}\` is not in your club.`, ephemeral: true });
+        await respond(interaction,{ content: `❌ Card \`${id}\` is not in your club.`, ephemeral: true });
         return;
       }
     }
@@ -157,11 +158,11 @@ export async function handleSquadGroup(
       ...(cor ? { cornerCardId: cor } : {}),
     });
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction,{ content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
     const p = res.data.preset;
-    await interaction.reply({
+    await respond(interaction,{
       content: `👑 Updated roles — Captain: \`${p.captainCardId ?? "—"}\` • Pen: \`${p.penaltyCardId ?? "—"}\` • FK: \`${p.freeKickCardId ?? "—"}\` • Corner: \`${p.cornerCardId ?? "—"}\``,
       ephemeral: true,
     });
@@ -182,7 +183,7 @@ export async function handleTrainAndRankup(
     if (!confirm) {
       const prev = await previewAttributeTraining(repo, userId, cardId, focus);
       if (!prev.ok || !prev.data) {
-        await interaction.reply({ content: `❌ ${prev.error}`, ephemeral: true });
+        await respond(interaction,{ content: `❌ ${prev.error}`, ephemeral: true });
         return;
       }
       const p = prev.data;
@@ -195,15 +196,15 @@ export async function handleTrainAndRankup(
             `OVR: \`${p.ovrBefore} → ${p.ovrAfter}\` • Gain: \`+${p.gain}\` **${focus}**\n` +
             `Run again with \`confirm: true\` to apply!`,
         );
-      await interaction.reply({ embeds: [embed], ephemeral: true });
+      await respond(interaction,{ embeds: [embed], ephemeral: true });
       return;
     }
     const res = await applyAttributeTraining(repo, userId, cardId, focus);
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction,{ content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
-    await interaction.reply({ content: `✅ Trained **${res.data.preview.playerName}** in **${focus}** (\`+${res.data.preview.gain}\`)! Lv.\`${res.data.card.trainingLevel}\` • OVR \`${res.data.preview.ovrAfter}\`.` });
+    await respond(interaction,{ content: `✅ Trained **${res.data.preview.playerName}** in **${focus}** (\`+${res.data.preview.gain}\`)! Lv.\`${res.data.card.trainingLevel}\` • OVR \`${res.data.preview.ovrAfter}\`.` });
     return;
   }
 
@@ -211,7 +212,7 @@ export async function handleTrainAndRankup(
   if (mode === "preview") {
     const prev = await previewRankUp(repo, userId, cardId);
     if (!prev.ok || !prev.data) {
-      await interaction.reply({ content: `❌ ${prev.error}`, ephemeral: true });
+      await respond(interaction,{ content: `❌ ${prev.error}`, ephemeral: true });
       return;
     }
     const p = prev.data;
@@ -222,7 +223,7 @@ export async function handleTrainAndRankup(
         { name: "Guaranteed Upgrade", value: `\`${p.guaranteedCost.rankTokens} Tokens\` + \`${p.guaranteedCost.coins} Coins\`\nDuplicates available: \`${p.duplicateDiscountAvailable}\` (halves cost)`, inline: false },
         { name: "Breakthrough Training (Non-Destructive!)", value: `\`${p.breakthroughCost.rankTokens} Tokens\` + \`${p.breakthroughCost.coins} Coins\`\nSuccess chance: **${Math.round(p.breakthroughCost.successChance * 100)}%** • Pity: \`${p.breakthroughCost.pityCurrent}/${p.breakthroughCost.pityThreshold}\`${p.breakthroughCost.guaranteedByPity ? " (**GUARANTEED NEXT!**)" : ""}`, inline: false },
       );
-    await interaction.reply({ embeds: [embed], ephemeral: true });
+    await respond(interaction,{ embeds: [embed], ephemeral: true });
     return;
   }
 
@@ -230,19 +231,19 @@ export async function handleTrainAndRankup(
     const dupId = interaction.options.getString("duplicate_id") ?? undefined;
     const res = await performGuaranteedRankUp(repo, userId, cardId, dupId);
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction,{ content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
-    await interaction.reply({ content: `⬆️ Ranked up to **${res.data.rankName} (Rank ${res.data.card.rank})**! New OVR: \`${res.data.newOvr}\`${res.data.usedDuplicate ? " *(duplicate exchanged)*" : ""}.` });
+    await respond(interaction,{ content: `⬆️ Ranked up to **${res.data.rankName} (Rank ${res.data.card.rank})**! New OVR: \`${res.data.newOvr}\`${res.data.usedDuplicate ? " *(duplicate exchanged)*" : ""}.` });
     return;
   }
 
   const bt = await performBreakthroughTraining(repo, userId, cardId);
   if (!bt.ok || !bt.data) {
-    await interaction.reply({ content: `❌ ${bt.error}`, ephemeral: true });
+    await respond(interaction,{ content: `❌ ${bt.error}`, ephemeral: true });
     return;
   }
-  await interaction.reply({
+  await respond(interaction,{
     content: bt.data.succeeded
       ? `🌟 **BREAKTHROUGH SUCCESS!** Ranked up to **${bt.data.rankName}** (\`${bt.data.newOvr} OVR\`)${bt.data.guaranteedByPity ? " *(Guaranteed by Pity!)*" : ""}!`
       : `🛡️ Breakthrough attempt failed — **your card is completely safe!** Pity progress: \`${bt.data.pityCurrent}/${bt.data.pityThreshold}\`.`,

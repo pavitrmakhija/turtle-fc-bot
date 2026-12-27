@@ -7,6 +7,7 @@ import { createStore } from "./core/store.js";
 import type { BotContext } from "./core/types.js";
 import { startLotterySweeper } from "./modules/economy/lottery.js";
 import { startFootballSweeper } from "./modules/football/universe/commands/interactions.js";
+import { ensureFootballUniverseSeeded } from "./modules/football/universe/prisma-repository.js";
 import { startTempBanSweeper } from "./modules/moderation/tempban-sweeper.js";
 import { buildModuleRegistry } from "./registry.js";
 
@@ -51,6 +52,9 @@ async function main() {
     tempBanTimer = startTempBanSweeper(ctx);
     lotteryTimer = startLotterySweeper(ctx);
     footballTimer = startFootballSweeper(ctx);
+    void ensureFootballUniverseSeeded(prisma).catch((err) => {
+      console.error("[football:preseed]", err);
+    });
   });
 
   client.on(Events.InteractionCreate, (interaction) => {

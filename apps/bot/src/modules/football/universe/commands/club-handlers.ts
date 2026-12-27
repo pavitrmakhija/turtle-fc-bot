@@ -21,6 +21,7 @@ import type { FootballRepository } from "../repository.js";
 import { attemptClaimSpawn, claimDailyGuaranteedPlayer } from "../spawn-service.js";
 import { getActiveSquadEvaluation } from "../squad-service.js";
 import type { FootballRarity } from "../types.js";
+import { respond } from "./reply.js";
 
 /** Renders paginated Football Dex view + Prev/Next buttons. */
 export async function renderDexView(
@@ -90,7 +91,7 @@ export async function handleClubSubcommand(
           "**Admin (`/fadmin`):** `spawn_config`, `drop`, `event_toggle`, `pause`, `logs`",
       )
       .setFooter({ text: "Pure skill & tactics • Earned currency only • Zero card destruction on Breakthrough" });
-    await interaction.reply({ embeds: [embed], ephemeral: true });
+    await respond(interaction, { embeds: [embed], ephemeral: true });
     return;
   }
 
@@ -101,10 +102,10 @@ export async function handleClubSubcommand(
       abbreviation: interaction.options.getString("abbr") ?? undefined,
     });
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction, { content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
-    await interaction.reply(
+    await respond(interaction,
       `🎉 Welcome to **Football Club Universe**, **${res.data.club.badge} ${res.data.club.name}**!\n` +
         `Received a balanced starter squad (**${res.data.starterCount} players** — 11 starters + 5 subs), \`1,500 Coins\`, \`100 Gems\`, \`25 Rank Tokens\`, and \`300 Training XP\`.\n` +
         `Next: run \`/fsquad view\` or \`/fmatch cpu\`!`,
@@ -119,10 +120,10 @@ export async function handleClubSubcommand(
       abbreviation: interaction.options.getString("abbr") ?? undefined,
     });
     if (!res.ok || !res.data) {
-      await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction, { content: `❌ ${res.error}`, ephemeral: true });
       return;
     }
-    await interaction.reply({ content: `✅ Updated club to **${res.data.badge} ${res.data.name} [${res.data.abbreviation}]**!`, ephemeral: true });
+    await respond(interaction, { content: `✅ Updated club to **${res.data.badge} ${res.data.name} [${res.data.abbreviation}]**!`, ephemeral: true });
     return;
   }
 
@@ -130,7 +131,7 @@ export async function handleClubSubcommand(
     const target = interaction.options.getUser("user") ?? interaction.user;
     const club = await repo.getClub(target.id);
     if (!club) {
-      await interaction.reply({ content: target.id === userId ? "❌ Found your club first with `/football start`!" : `❌ **${target.username}** hasn't founded a club yet.`, ephemeral: true });
+      await respond(interaction, { content: target.id === userId ? "❌ Found your club first with `/football start`!" : `❌ **${target.username}** hasn't founded a club yet.`, ephemeral: true });
       return;
     }
     const [wallet, squad, dex, achievements, matches] = await Promise.all([
@@ -140,7 +141,7 @@ export async function handleClubSubcommand(
       repo.listAchievements(target.id),
       repo.listMatchesForUser(target.id, 3),
     ]);
-    await interaction.reply({
+    await respond(interaction, {
       embeds: [
         buildClubProfileEmbed(
           club,
@@ -165,7 +166,7 @@ export async function handleClubSubcommand(
       league: interaction.options.getString("league") ?? undefined,
       position: interaction.options.getString("position") ?? undefined,
     });
-    await interaction.reply({ embeds: [view.embed], components: view.components, ephemeral: true });
+    await respond(interaction, { embeds: [view.embed], components: view.components, ephemeral: true });
     return;
   }
 
@@ -173,7 +174,7 @@ export async function handleClubSubcommand(
     const pos = interaction.options.getString("position")?.toUpperCase();
     const page = Math.max(0, (interaction.options.getInteger("page") ?? 1) - 1);
     const view = await renderCollectionView(repo, userId, page, pos);
-    await interaction.reply({ embeds: [view.embed], components: view.components, ephemeral: true });
+    await respond(interaction, { embeds: [view.embed], components: view.components, ephemeral: true });
     return;
   }
 
@@ -183,16 +184,16 @@ export async function handleClubSubcommand(
     const matchOwned = owned.find((c) => c.id === query || c.template.name.toLowerCase().includes(query.toLowerCase()));
     const tpl = matchOwned?.template ?? (await repo.listTemplates()).find((t) => t.id === query || t.name.toLowerCase().includes(query.toLowerCase()));
     if (!tpl) {
-      await interaction.reply({ content: `❌ No player found matching \`${query}\`.`, ephemeral: true });
+      await respond(interaction, { content: `❌ No player found matching \`${query}\`.`, ephemeral: true });
       return;
     }
     const png = renderUniverseCardPng(tpl, matchOwned);
     const embed = buildUniversePlayerEmbed(tpl, matchOwned);
     if (png) {
       embed.setImage("attachment://card.png");
-      await interaction.reply({ embeds: [embed], files: [new AttachmentBuilder(png, { name: "card.png" })], ephemeral: true });
+      await respond(interaction, { embeds: [embed], files: [new AttachmentBuilder(png, { name: "card.png" })], ephemeral: true });
     } else {
-      await interaction.reply({ embeds: [embed], ephemeral: true });
+      await respond(interaction, { embeds: [embed], ephemeral: true });
     }
     return;
   }
@@ -202,10 +203,10 @@ export async function handleClubSubcommand(
     if (!guess) {
       const daily = await claimDailyGuaranteedPlayer(repo, userId);
       if (!daily.ok || !daily.data) {
-        await interaction.reply({ content: `❌ ${daily.error}`, ephemeral: true });
+        await respond(interaction, { content: `❌ ${daily.error}`, ephemeral: true });
         return;
       }
-      await interaction.reply({
+      await respond(interaction, {
         content: `🎁 **Daily Player Claimed!** (\`+150 Coins\`, \`+100 Training XP\`)`,
         embeds: [buildUniversePlayerEmbed(daily.data.template)],
       });
@@ -213,10 +214,10 @@ export async function handleClubSubcommand(
     }
     const claim = await attemptClaimSpawn(repo, interaction.channelId, userId, guess);
     if (!claim.ok || !claim.data) {
-      await interaction.reply({ content: claim.error ?? "❌ Could not claim spawn.", ephemeral: true });
+      await respond(interaction, { content: claim.error ?? "❌ Could not claim spawn.", ephemeral: true });
       return;
     }
-    await interaction.reply({
+    await respond(interaction, {
       content: `🎉 **${interaction.user.username}** caught **${claim.data.template.name}**! (\`+${claim.data.coinsEarned} Coins\`)`,
       embeds: [buildUniversePlayerEmbed(claim.data.template)],
       components: [

@@ -24,6 +24,7 @@ import type { FootballRepository } from "../repository.js";
 import { buildSpawnHint, createSpawnInChannel } from "../spawn-service.js";
 import type { FootballTournamentFormat } from "../types.js";
 import { invalidateSpawnCache } from "./interactions.js";
+import { respond } from "./reply.js";
 
 export async function handleCompetitiveSubcommand(
   sub: string,
@@ -36,7 +37,7 @@ export async function handleCompetitiveSubcommand(
     const events = await seedDefaultEvents(repo);
     const lines = events.map((e) => `${e.enabled ? "🟢" : "⚪"} **${e.name}** (\`${e.key}\`) — ${e.description}`);
     const embed = new EmbedBuilder().setTitle("🗓️ Football Events & Seasonal Circuits").setColor(0xa855f7).setDescription(lines.join("\n"));
-    await interaction.reply({ embeds: [embed] });
+    await respond(interaction,{ embeds: [embed] });
     return;
   }
 
@@ -57,7 +58,7 @@ export async function handleCompetitiveSubcommand(
         rows.map((r) => `**${r.rank}.** ${r.badge} **${r.clubName}** — ${r.value}`).join("\n") || "*No ranked clubs yet!*",
       )
       .setFooter({ text: "Competitive rankings stay separate from store spending or coin wealth." });
-    await interaction.reply({ embeds: [embed] });
+    await respond(interaction,{ embeds: [embed] });
     return;
   }
 
@@ -73,7 +74,7 @@ export async function handleCompetitiveSubcommand(
             "*No tournaments yet. Create one with `/fmatch tournament action:create`!*",
         )
         .setFooter({ text: "System-funded prizes • Zero wagering or entry betting" });
-      await interaction.reply({ embeds: [embed] });
+      await respond(interaction,{ embeds: [embed] });
       return;
     }
     if (action === "create") {
@@ -81,18 +82,18 @@ export async function handleCompetitiveSubcommand(
       const format = (interaction.options.getString("format") as FootballTournamentFormat | null) ?? "SINGLE_ELIM";
       const maxOvr = interaction.options.getInteger("max_ovr") ?? null;
       const res = await createFootballTournament(repo, { guildId, createdBy: interaction.user.id, name, format, maxOvr });
-      await interaction.reply({ content: res.ok && res.data ? `🏆 Created **${res.data.name}** (\`${res.data.id}\`, ${res.data.format}${maxOvr ? `, Max ${maxOvr} OVR` : ""})!` : `❌ ${res.error}` });
+      await respond(interaction,{ content: res.ok && res.data ? `🏆 Created **${res.data.name}** (\`${res.data.id}\`, ${res.data.format}${maxOvr ? `, Max ${maxOvr} OVR` : ""})!` : `❌ ${res.error}` });
       return;
     }
     const tId = interaction.options.getString("tournament_id") ?? "";
     if (!tId) {
-      await interaction.reply({ content: "❌ Provide `tournament_id`.", ephemeral: true });
+      await respond(interaction,{ content: "❌ Provide `tournament_id`.", ephemeral: true });
       return;
     }
     if (action === "view") {
       const t = await repo.getTournament(tId);
       if (!t) {
-        await interaction.reply({ content: "❌ Tournament not found.", ephemeral: true });
+        await respond(interaction,{ content: "❌ Tournament not found.", ephemeral: true });
         return;
       }
       const pairings = ((t.bracketJson as { pairings?: BracketPairing[] }).pairings ?? []);
@@ -105,20 +106,20 @@ export async function handleCompetitiveSubcommand(
         .setColor(0xfacc15)
         .setDescription((lines.join("\n") || `*Entries (${t.entries.length}/${t.maxParticipants}): Waiting to start*`))
         .setFooter({ text: `Play your pairing with /fmatch tournament action:play tournament_id:${t.id}` });
-      await interaction.reply({ embeds: [embed] });
+      await respond(interaction,{ embeds: [embed] });
       return;
     }
     if (action === "play") {
       const t = await repo.getTournament(tId);
       if (!t || t.status !== "IN_PROGRESS") {
-        await interaction.reply({ content: "❌ Tournament is not in progress.", ephemeral: true });
+        await respond(interaction,{ content: "❌ Tournament is not in progress.", ephemeral: true });
         return;
       }
       const pairings = ((t.bracketJson as { pairings?: BracketPairing[] }).pairings ?? []);
       const uid = interaction.user.id;
       const myPairing = pairings.find((p) => !p.winnerUserId && p.awayUserId && (p.homeUserId === uid || p.awayUserId === uid));
       if (!myPairing || !myPairing.awayUserId) {
-        await interaction.reply({ content: "❌ You have no open scheduled matchup in this tournament right now.", ephemeral: true });
+        await respond(interaction,{ content: "❌ You have no open scheduled matchup in this tournament right now.", ephemeral: true });
         return;
       }
       const res = await createFootballMatch(repo, {
@@ -127,11 +128,11 @@ export async function handleCompetitiveSubcommand(
         knockout: true, tournamentMatchId: `${t.id}:${myPairing.matchId}`,
       });
       if (!res.ok || !res.data) {
-        await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+        await respond(interaction,{ content: `❌ ${res.error}`, ephemeral: true });
         return;
       }
       const view = buildLiveMatchView(res.data, res.data.stateJson as LiveMatchState);
-      await interaction.reply({
+      await respond(interaction,{
         content: `🏆 **${t.name}** (\`${myPairing.matchId}\`) — <@${myPairing.homeUserId}> vs <@${myPairing.awayUserId}>`,
         embeds: [view.embed],
         components: view.components,
@@ -140,17 +141,17 @@ export async function handleCompetitiveSubcommand(
     }
     if (action === "join") {
       const res = await registerTournamentEntry(repo, tId, interaction.user.id);
-      await interaction.reply({ content: res.ok ? `✅ Joined tournament \`${tId}\`!` : `❌ ${res.error}`, ephemeral: true });
+      await respond(interaction,{ content: res.ok ? `✅ Joined tournament \`${tId}\`!` : `❌ ${res.error}`, ephemeral: true });
       return;
     }
     if (action === "start") {
       const res = await startTournament(repo, tId);
       if (!res.ok || !res.data) {
-        await interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+        await respond(interaction,{ content: `❌ ${res.error}`, ephemeral: true });
         return;
       }
       const lines = res.data.pairings.map((p) => `\`${p.matchId}\` <@${p.homeUserId}> vs ${p.awayUserId ? `<@${p.awayUserId}>` : "*BYE*"}`);
-      await interaction.reply({ content: `🔥 **${res.data.tournament.name}** started!\n${lines.join("\n")}` });
+      await respond(interaction,{ content: `🔥 **${res.data.tournament.name}** started!\n${lines.join("\n")}` });
     }
   }
 }
@@ -164,7 +165,7 @@ export async function handleAdminGroup(
     Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) ||
     Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild));
   if (!isAdmin) {
-    await interaction.reply({ content: "🔒 Football admin controls require **Administrator** or **Manage Server** permission.", ephemeral: true });
+    await respond(interaction,{ content: "🔒 Football admin controls require **Administrator** or **Manage Server** permission.", ephemeral: true });
     return;
   }
   const guildId = interaction.guildId ?? "dm";
@@ -177,7 +178,7 @@ export async function handleAdminGroup(
     const channelIds = ch ? Array.from(new Set([...cur.channelIds, ch.id])) : cur.channelIds;
     const updated = await adminConfigureSpawns(repo, guildId, interaction.user.id, { channelIds, messagesPerSpawn: msgs, enabled });
     invalidateSpawnCache(guildId);
-    await interaction.reply({
+    await respond(interaction,{
       content: `✅ Spawn config saved: enabled=\`${updated.enabled}\`, messages=\`${updated.messagesPerSpawn}\`, channels=${updated.channelIds.length > 0 ? updated.channelIds.map((c) => `<#${c}>`).join(", ") : "*All*"}`,
       ephemeral: true,
     });
@@ -197,7 +198,7 @@ export async function handleAdminGroup(
       new ButtonBuilder().setCustomId(`fbu:sp:open:${interaction.channelId}`).setLabel("Claim Player").setEmoji("⚽").setStyle(ButtonStyle.Success),
       new ButtonBuilder().setCustomId(`fbu:sp:hint:${interaction.channelId}`).setLabel("Hint").setEmoji("💡").setStyle(ButtonStyle.Secondary),
     );
-    await interaction.reply({ embeds: [embed], components: [row] });
+    await respond(interaction,{ embeds: [embed], components: [row] });
     return;
   }
 
@@ -205,7 +206,7 @@ export async function handleAdminGroup(
     const key = interaction.options.getString("key", true);
     const enabled = interaction.options.getBoolean("enabled", true);
     const res = await adminToggleEvent(repo, guildId, interaction.user.id, key, enabled);
-    await interaction.reply({ content: res.ok ? `✅ Event \`${key}\` set to \`${enabled}\`.` : `❌ ${res.error}`, ephemeral: true });
+    await respond(interaction,{ content: res.ok ? `✅ Event \`${key}\` set to \`${enabled}\`.` : `❌ ${res.error}`, ephemeral: true });
     return;
   }
 
@@ -214,7 +215,7 @@ export async function handleAdminGroup(
     const paused = interaction.options.getBoolean("paused", true);
     await adminToggleFeaturePause(repo, guildId, interaction.user.id, feature, paused);
     invalidateSpawnCache(guildId);
-    await interaction.reply({ content: `${paused ? "⏸️ Paused" : "▶️ Resumed"} feature \`${feature}\`.`, ephemeral: true });
+    await respond(interaction,{ content: `${paused ? "⏸️ Paused" : "▶️ Resumed"} feature \`${feature}\`.`, ephemeral: true });
     return;
   }
 
@@ -224,6 +225,6 @@ export async function handleAdminGroup(
       .setTitle("🧾 Football Admin Audit Log")
       .setColor(0x64748b)
       .setDescription(logs.map((l) => `\`${l.action}\` by <@${l.actorId}> — \`${JSON.stringify(l.detailsJson).slice(0, 80)}\``).join("\n") || "*No admin actions recorded yet.*");
-    await interaction.reply({ embeds: [embed], ephemeral: true });
+    await respond(interaction,{ embeds: [embed], ephemeral: true });
   }
 }
