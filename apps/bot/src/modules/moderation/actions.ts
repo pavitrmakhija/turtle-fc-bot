@@ -11,6 +11,7 @@ import {
   checkBotPermission,
   formatDuration,
   MAX_TEMPBAN_SECONDS,
+  MOD_ACTION_GIFS,
   modInvDeferred,
   type ModInvocation,
   notifyUserDm,
@@ -34,7 +35,9 @@ export async function runKick(ctx: BotContext, inv: ModInvocation, user: User, r
     action: "KICK",
     ...(reason ? { reason } : {}),
   });
-  await inv.reply({ embeds: [buildModActionEmbed(caseId, "Member Kicked", `<@${user.id}>`, reason)] });
+  await inv.reply({
+    embeds: [buildModActionEmbed(caseId, "Vanished", `<@${user.id}> has been vanished!`, reason ?? "", MOD_ACTION_GIFS.kick)],
+  });
 }
 
 /** Shared ban execution used by /ban and -m execute/@Bot execute. */
@@ -65,7 +68,9 @@ export async function runBan(ctx: BotContext, inv: ModInvocation, user: User, re
     action: "BAN",
     ...(reason ? { reason } : {}),
   });
-  await inv.reply({ embeds: [buildModActionEmbed(caseId, "User Banned", `${user.username} (\`${user.id}\`)`, reason)] });
+  await inv.reply({
+    embeds: [buildModActionEmbed(caseId, "Executed", `${user.username} (\`${user.id}\`) has been executed!`, reason ?? "", MOD_ACTION_GIFS.ban)],
+  });
 }
 
 /** Shared softban execution used by /softban and -m scrub/@Bot scrub. */
@@ -86,7 +91,9 @@ export async function runSoftban(ctx: BotContext, inv: ModInvocation, user: User
     action: "KICK",
     reason: `[SOFTBAN] ${finalReason}`,
   });
-  await inv.reply({ embeds: [buildModActionEmbed(caseId, `Member Softbanned (${safeDays}d wiped)`, `<@${user.id}>`, finalReason)] });
+  await inv.reply({
+    embeds: [buildModActionEmbed(caseId, `Scrubbed (${safeDays}d wiped)`, `<@${user.id}> has been scrubbed clean!`, finalReason, MOD_ACTION_GIFS.softban)],
+  });
 }
 
 /** Shared tempban execution used by /tempban and -m sentence/@Bot sentence. */
@@ -122,7 +129,7 @@ export async function runTempban(ctx: BotContext, inv: ModInvocation, user: User
     ...(reason ? { reason } : {}),
   });
   await inv.reply({
-    embeds: [buildModActionEmbed(caseId, `User Temp-Banned (${formatDuration(durationSec)})`, `${user.username} (\`${user.id}\`)`, reason)],
+    embeds: [buildModActionEmbed(caseId, `Sentenced (${formatDuration(durationSec)})`, `${user.username} (\`${user.id}\`) has been sentenced!`, reason ?? "", MOD_ACTION_GIFS.tempban)],
   });
 }
 
@@ -145,7 +152,9 @@ export async function runUnban(ctx: BotContext, inv: ModInvocation, userId: stri
       action: "UNBAN",
       ...(reason ? { reason } : {}),
     });
-    await inv.reply({ embeds: [buildModActionEmbed(caseId, "User Unbanned", `<@${userId.trim()}>`, reason)] });
+    await inv.reply({
+      embeds: [buildModActionEmbed(caseId, "Revived", `<@${userId.trim()}> has been revived!`, reason ?? "", MOD_ACTION_GIFS.unban)],
+    });
   } catch {
     await inv.reply({ content: "❌ Could not unban that ID (check the ID or ban list).", ephemeral: true });
   }

@@ -247,18 +247,35 @@ export async function recordModCase(
   return created.id;
 }
 
-/** Builds a crisp confirmation embed for completed moderation actions. */
+/** Verified Tenor CDN direct GIFs for all 9 member moderation actions. */
+export const MOD_ACTION_GIFS = {
+  kick: "https://media.tenor.com/pPBMCBgaORAAAAAC/wizard-cat-vanish.gif",
+  ban: "https://media.tenor.com/uBXw33B8tlIAAAAC/thor-banhammer.gif",
+  softban: "https://media.tenor.com/309dd7OpamIAAAAC/cleaning-mr-clean.gif",
+  tempban: "https://media.tenor.com/Z4kMX8n6h9wAAAAC/judge-gavel.gif",
+  unban: "https://media.tenor.com/tIlyxf7OAuYAAAAC/mercy-reverse.gif",
+  timeout: "https://media.tenor.com/2461PN-Hf2sAAAAC/will-arnett-jail.gif",
+  untimeout: "https://media.tenor.com/Go6ccoIzxEkAAAAC/lustiger-ben-jailbreak.gif",
+  nick: "https://media.tenor.com/lRWm2Dq6srMAAAAC/mask-off-ethan-hunt.gif",
+  role: "https://media.tenor.com/3q3qbn_OFNQAAAAC/king-crown.gif",
+} as const;
+
+/** Builds a crisp confirmation embed for completed moderation actions, optionally with a GIF. */
 export function buildModActionEmbed(
   caseId: number | null,
   action: string,
-  targetLabel: string,
+  targetOrHeadline: string,
   reason?: string,
+  gifUrl?: string,
 ): EmbedBuilder {
-  return new EmbedBuilder()
+  const isHeadline = targetOrHeadline.includes(" has been ") || targetOrHeadline.includes(" identity ");
+  const desc = isHeadline
+    ? `**${targetOrHeadline}**${reason !== undefined ? `\n**Reason:** ${reason.trim() || "*No reason provided*"}` : ""}`
+    : `**Target:** ${targetOrHeadline}\n**Reason:** ${reason?.trim() || "*No reason provided*"}`;
+  const embed = new EmbedBuilder()
     .setTitle(`🛡️ ${action}${caseId !== null ? `  •  Case #${caseId}` : ""}`)
     .setColor(0x22c55e)
-    .setDescription(
-      `**Target:** ${targetLabel}\n` +
-        `**Reason:** ${reason?.trim() || "*No reason provided*"}`,
-    );
+    .setDescription(desc);
+  if (gifUrl) embed.setImage(gifUrl);
+  return embed;
 }

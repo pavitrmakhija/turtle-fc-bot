@@ -9,7 +9,7 @@ import {
 } from "discord.js";
 import type { SlashCommand } from "../../core/types.js";
 import { descWithAlias } from "./aliases.js";
-import { checkBotPermission, modInvDeferred, type ModInvocation } from "./helpers.js";
+import { buildModActionEmbed, checkBotPermission, MOD_ACTION_GIFS, modInvDeferred, type ModInvocation } from "./helpers.js";
 
 /** Shared slowmode handler used by /slowmode and -m throttle/@Bot throttle. */
 export async function runSlowmode(inv: ModInvocation, seconds: number, targetCh?: TextChannel | null) {
@@ -93,10 +93,14 @@ export async function runRole(inv: ModInvocation, action: "add" | "remove" | "to
   const shouldAdd = action === "add" || (action === "toggle" && !hasRole);
   if (shouldAdd) {
     await target.roles.add(role.id, `Updated by ${inv.moderatorUser.username}`);
-    await inv.reply({ content: `✅ Added role <@&${role.id}> to <@${target.id}>.` });
+    await inv.reply({
+      embeds: [buildModActionEmbed(null, "Entitled", `<@${target.id}> has been entitled with <@&${role.id}>!`, undefined, MOD_ACTION_GIFS.role)],
+    });
   } else {
     await target.roles.remove(role.id, `Updated by ${inv.moderatorUser.username}`);
-    await inv.reply({ content: `✅ Removed role <@&${role.id}> from <@${target.id}>.` });
+    await inv.reply({
+      embeds: [buildModActionEmbed(null, "Title Revoked", `<@&${role.id}> has been removed from <@${target.id}>!`, undefined, MOD_ACTION_GIFS.role)],
+    });
   }
 }
 

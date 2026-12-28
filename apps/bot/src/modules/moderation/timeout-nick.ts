@@ -9,6 +9,7 @@ import { descWithAlias } from "./aliases.js";
 import {
   buildModActionEmbed,
   formatDuration,
+  MOD_ACTION_GIFS,
   modInvDeferred,
   type ModInvocation,
   notifyUserDm,
@@ -40,7 +41,7 @@ export async function runTimeout(ctx: BotContext, inv: ModInvocation, user: User
     ...(reason ? { reason } : {}),
   });
   await inv.reply({
-    embeds: [buildModActionEmbed(caseId, `Member Timed Out (${formatDuration(durationSec)})`, `<@${user.id}>`, reason)],
+    embeds: [buildModActionEmbed(caseId, `Jailed (${formatDuration(durationSec)})`, `<@${user.id}> has been thrown in jail!`, reason ?? "", MOD_ACTION_GIFS.timeout)],
   });
 }
 
@@ -58,7 +59,9 @@ export async function runUntimeout(ctx: BotContext, inv: ModInvocation, user: Us
     action: "UNTIMEOUT",
     ...(reason ? { reason } : {}),
   });
-  await inv.reply({ embeds: [buildModActionEmbed(caseId, "Timeout Removed", `<@${user.id}>`, reason)] });
+  await inv.reply({
+    embeds: [buildModActionEmbed(caseId, "Bailed Out", `<@${user.id}> has been bailed out!`, reason ?? "", MOD_ACTION_GIFS.untimeout)],
+  });
 }
 
 /** Shared nickname execution used by /nick and -m identity/@Bot identity. */
@@ -80,9 +83,10 @@ export async function runNick(ctx: BotContext, inv: ModInvocation, user: User, r
     embeds: [
       buildModActionEmbed(
         caseId,
-        "Nickname Updated",
-        `<@${user.id}>`,
+        "Identity Altered",
+        `<@${user.id}>'s identity has been altered!`,
         nickname ? `Set to **${nickname}**` : "Reset to username",
+        MOD_ACTION_GIFS.nick,
       ),
     ],
   });

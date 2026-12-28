@@ -3,6 +3,7 @@ import test from "node:test";
 import { buildModuleRegistry } from "../src/registry.js";
 import { renderTfcTutorialView, tfcCommand } from "../src/modules/core/tutorial.js";
 import { MOD_ALIAS_TABLE, parseModPrefixInvocation } from "../src/modules/moderation/aliases.js";
+import { buildModActionEmbed, MOD_ACTION_GIFS } from "../src/modules/moderation/helpers.js";
 import {
   formatDuration,
   MAX_TEMPBAN_SECONDS,
@@ -131,5 +132,13 @@ test("moderation duration parser parses seconds, minutes, hours, days, and weeks
   assert.equal(formatDuration(86400), "1d");
   assert.equal(formatDuration(1209600), "2w");
   assert.equal(formatDuration(600), "10m");
+
+  assert.equal(Object.keys(MOD_ACTION_GIFS).length, 9);
+  for (const url of Object.values(MOD_ACTION_GIFS)) {
+    assert.ok(url.startsWith("https://") && url.endsWith(".gif"), `Invalid GIF URL: ${url}`);
+  }
+  const vanishEmbed = buildModActionEmbed(12, "Vanished", "<@123> has been vanished!", "spam", MOD_ACTION_GIFS.kick);
+  assert.equal(vanishEmbed.data.image?.url, MOD_ACTION_GIFS.kick);
+  assert.ok((vanishEmbed.data.description ?? "").includes("<@123> has been vanished!"));
 });
 
