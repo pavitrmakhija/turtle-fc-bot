@@ -37,40 +37,88 @@ const ECON_PAGES = [
 
 const MOD_PAGES = [
   {
-    title: "🛡️ Moderation — Members (1/3)",
     description:
-      "Run via **`/slash`**, **`-m <alias>`**, or **`@Turtle <alias>`**\n\n" +
-      "`/kick` · `-m vanish` — Kick a member\n" +
-      "`/ban` · `-m execute` — Permanent ban (`0–7d` wipe)\n" +
-      "`/softban` · `-m scrub` — Quick ban + unban wipe\n" +
-      "`/tempban` · `-m sentence` — Timed ban (`1h`, `1d`, `1w`)\n" +
-      "`/unban` · `-m revive` — Unban by User ID\n" +
-      "`/timeout` · `-m jail` — Mute member (`30s`–`28d`)\n" +
-      "`/untimeout` · `-m bail` — Unmute member\n" +
-      "`/nick` · `-m identity` — Set or reset nickname\n" +
-      "`/role` · `-m entitle` — Add / remove / toggle role",
+      "## 🛡️ Moderation · Members\n" +
+      "> **Category 01** • Page 1/3\n\n" +
+      "Manage your server members with powerful moderation tools.\n\n" +
+      "### ⌨️ Command Prefixes\n" +
+      "`/command` • `-m <alias>` • `@Turtle <alias>`\n\n" +
+      "### 🔨 Member Actions\n" +
+      "> `/kick` · `-m vanish`\n" +
+      "> Kick a member from the server.\n\n" +
+      "> `/ban` · `-m execute`\n" +
+      "> Permanently ban a member. Optional message deletion of 0–7 days.\n\n" +
+      "> `/softban` · `-m scrub`\n" +
+      "> Ban and immediately unban a member to clear their messages.\n\n" +
+      "> `/tempban` · `-m sentence`\n" +
+      "> Temporarily ban a member. Supports `1h`, `1d`, `1w`.\n\n" +
+      "> `/unban` · `-m revive`\n" +
+      "> Unban a user using their User ID.\n\n" +
+      "### ⏳ Timeouts\n" +
+      "> `/timeout` · `-m jail`\n" +
+      "> Timeout a member for 30 seconds to 28 days.\n\n" +
+      "> `/untimeout` · `-m bail`\n" +
+      "> Remove a member's active timeout.\n\n" +
+      "### 🎭 Member Management\n" +
+      "> `/nick` · `-m identity`\n" +
+      "> Set or reset a member's nickname.\n\n" +
+      "> `/role` · `-m entitle`\n" +
+      "> Add, remove, or toggle a member's role.\n\n" +
+      "### 💡 Usage Examples\n" +
+      "`-m execute @user spam`\n" +
+      "`@Turtle vanish @user`\n\n" +
+      "-# Turtle • Moderation System",
   },
   {
-    title: "⚖️ Moderation — Warns & Logs (2/3)",
     description:
-      "Run via **`/slash`**, **`-m <alias>`**, or **`@Turtle <alias>`**\n\n" +
-      "`/warn` · `-m strike` — Warn & DM a member\n" +
-      "`/warnings` · `-m crime` — View active strikes\n" +
-      "`/delwarn` · `-m waive` — Remove one strike by `#id`\n" +
-      "`/clearwarns` · `-m purify` — Clear all strikes\n" +
-      "`/case` · `-m verdict` — Inspect a Case `#id`\n" +
-      "`/modlogs` · `-m record` — View full case history\n" +
-      "`/reason` · `-m revise` — Edit a case reason\n" +
-      "`/modlog` · `-m archive` — Set audit log channel",
+      "## ⚖️ Moderation · Warns & Logs\n" +
+      "> **Category 02** • Page 2/3\n\n" +
+      "Track strikes, inspect moderation cases, and manage audit logs.\n\n" +
+      "### ⌨️ Command Prefixes\n" +
+      "`/command` • `-m <alias>` • `@Turtle <alias>`\n\n" +
+      "### ⚠️ Warnings\n" +
+      "> `/warn` · `-m strike`\n" +
+      "> Warn a member and send a DM notice.\n\n" +
+      "> `/warnings` · `-m crime`\n" +
+      "> View all active strikes for a member.\n\n" +
+      "> `/delwarn` · `-m waive`\n" +
+      "> Remove a single warning by `#id`.\n\n" +
+      "> `/clearwarns` · `-m purify`\n" +
+      "> Clear every active warning for a member.\n\n" +
+      "### 📋 Case Files & Audit Log\n" +
+      "> `/case` · `-m verdict`\n" +
+      "> Inspect full details of a moderation Case `#id`.\n\n" +
+      "> `/modlogs` · `-m record`\n" +
+      "> View a member's full moderation history.\n\n" +
+      "> `/reason` · `-m revise`\n" +
+      "> Update the reason on an existing Case `#id`.\n\n" +
+      "> `/modlog` · `-m archive`\n" +
+      "> Set the server audit log channel.\n\n" +
+      "### 💡 Usage Examples\n" +
+      "`-m strike @user flooding chat`\n" +
+      "`@Turtle verdict 42`\n\n" +
+      "-# Turtle • Moderation System",
   },
   {
-    title: "🧹 Moderation — Channels (3/3)",
     description:
-      "Run via **`/slash`**, **`-m <alias>`**, or **`@Turtle <alias>`**\n\n" +
-      "`/purge` · `-m shred` — Bulk delete `1–100` messages\n" +
-      "`/slowmode` · `-m throttle` — Set cooldown (`0–21600s`)\n" +
-      "`/lock` · `-m lockdown` — Mute `@everyone` in channel\n" +
-      "`/unlock` · `-m reopen` — Restore `@everyone` chat",
+      "## 🧹 Moderation · Channels\n" +
+      "> **Category 03** • Page 3/3\n\n" +
+      "Control chat speed, clean spam, and lock down channels instantly.\n\n" +
+      "### ⌨️ Command Prefixes\n" +
+      "`/command` • `-m <alias>` • `@Turtle <alias>`\n\n" +
+      "### 🛠️ Channel Controls\n" +
+      "> `/purge` · `-m shred`\n" +
+      "> Bulk delete 1–100 recent messages.\n\n" +
+      "> `/slowmode` · `-m throttle`\n" +
+      "> Set channel message cooldown (0–21600 seconds).\n\n" +
+      "> `/lock` · `-m lockdown`\n" +
+      "> Mute `@everyone` from sending messages in this channel.\n\n" +
+      "> `/unlock` · `-m reopen`\n" +
+      "> Restore `@everyone` messaging permissions.\n\n" +
+      "### 💡 Usage Examples\n" +
+      "`-m shred 50`\n" +
+      "`@Turtle lockdown raid cleanup`\n\n" +
+      "-# Turtle • Moderation System",
   },
 ];
 
@@ -139,10 +187,8 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
     const safePage = Math.max(0, Math.min(MOD_PAGES.length - 1, subPage));
     const page = MOD_PAGES[safePage]!;
     const embed = new EmbedBuilder()
-      .setTitle(page.title)
       .setColor(0xef4444)
-      .setDescription(page.description)
-      .setFooter({ text: "Example: -m execute @user spam  or  @Turtle vanish @user" });
+      .setDescription(page.description);
     return { embed, components: buildSectionRows(ownerId, "mod", safePage) };
   }
 
