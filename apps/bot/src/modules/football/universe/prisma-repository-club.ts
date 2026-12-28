@@ -76,7 +76,7 @@ export function createClubRepoOps(prisma: PrismaClient) {
       const targetIds = templates.map((t) => t.id);
       const existing = await prisma.playerTemplate.findMany({
         where: { id: { in: targetIds } },
-        select: { id: true, category: true, playerId: true, pac: true, gkReflexes: true, primaryPos: true },
+        select: { id: true, category: true, playerId: true, pac: true, gkReflexes: true, primaryPos: true, club: true, league: true, nationality: true },
       });
       const existingMap = new Map(existing.map((r) => [r.id, r]));
       const toCreate = templates.filter((t) => !existingMap.has(t.id));
@@ -84,7 +84,14 @@ export function createClubRepoOps(prisma: PrismaClient) {
         const cur = existingMap.get(t.id);
         if (!cur) return false;
         const staleNull = t.primaryPos === "GK" ? cur.pac !== null : cur.gkReflexes !== null;
-        return cur.category !== t.category || cur.playerId !== t.playerId || staleNull;
+        return (
+          cur.category !== t.category ||
+          cur.playerId !== t.playerId ||
+          cur.club !== t.club ||
+          cur.league !== t.league ||
+          cur.nationality !== t.nationality ||
+          staleNull
+        );
       });
       if (toCreate.length === 0 && toUpdate.length === 0) return;
 

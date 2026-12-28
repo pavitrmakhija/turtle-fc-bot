@@ -9,7 +9,6 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
-  EmbedBuilder,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
@@ -19,13 +18,15 @@ import {
   type StringSelectMenuInteraction,
 } from "discord.js";
 import type { BotContext } from "../../../../core/types.js";
-import { buildUniversePlayerEmbed } from "../embeds.js";
+import { buildCardBoxEmbed } from "../card-embeds.js";
+import { getOwnedCardViews } from "../club-service.js";
 import { processTimedOutMatch } from "../match-service.js";
 import { ensureFootballUniverseSeeded } from "../prisma-repository.js";
 import { attemptClaimSpawn, buildSpawnHint, createSpawnInChannel, runAutoSpawnTick } from "../spawn-service.js";
 import type { PlayerTemplateData, SpawnConfigData } from "../types.js";
 import { renderCollectionView, renderDexView } from "./club-handlers.js";
 import { handleMatchOrCircuitButton, handleMatchSelect } from "./match-handlers.js";
+import { handlePlayerInspectButton, handlePlayerInspectSelect } from "./player-inspect-handlers.js";
 
 const channelCounts = new Map<string, number>();
 const channelCooldowns = new Map<string, number>();
@@ -90,12 +91,19 @@ export async function handleUniverseButton(interaction: ButtonInteraction, ctx: 
     return true;
   }
 
+  if (interaction.customId.startsWith("fbu:p:")) {
+    return handlePlayerInspectButton(interaction, repo);
+  }
+
   return handleMatchOrCircuitButton(interaction, repo);
 }
 
 export async function handleUniverseSelect(interaction: StringSelectMenuInteraction, ctx: BotContext): Promise<boolean> {
   if (!interaction.customId.startsWith("fbu:")) return false;
   const repo = await ensureFootballUniverseSeeded(ctx.prisma);
+  if (interaction.customId.startsWith("fbu:p:trainsel:")) {
+    return handlePlayerInspectSelect(interaction, repo);
+  }
   return handleMatchSelect(interaction, repo);
 }
 
@@ -109,9 +117,10 @@ export async function handleUniverseModal(interaction: ModalSubmitInteraction, c
     await interaction.reply({ content: res.error ?? "❌ Not quite!", ephemeral: true });
     return true;
   }
+  const owned = (await getOwnedCardViews(repo, interaction.user.id)).find((c) => c.id === res.data!.card.id);
   await interaction.reply({
     content: `🎉 **${interaction.user.username}** claimed **${res.data.template.name}**! (\`+${res.data.coinsEarned} Coins\`)`,
-    embeds: [buildUniversePlayerEmbed(res.data.template)],
+    embeds: [buildCardBoxEmbed(res.data.template, owned)],
   });
   return true;
 }
@@ -143,31 +152,18 @@ export async function handleUniverseSpawnMessage(message: Message, ctx: BotConte
   channelCooldowns.set(message.channel.id, now + cfg.cooldownSec * 1000);
 
   repo ??= await ensureFootballUniverseSeeded(ctx.prisma);
-  const { spawn, template } = await createSpawnInChannel(repo, guildId, message.channel.id, "STANDARD");
-  const embed = new EmbedBuilder()
-    .setTitle("⚽ A Footballer Has Appeared!")
-    .setColor(0x22c55e)
-    .setDescription(`${buildSpawnHint(template, spawn.hintLevel)}\n\nClick **Claim** or use \`/football claim <name>\`!`)
-    .setFooter({ text: `Expires in ${cfg.spawnTtlSec}s` });
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId(`fbu:sp:open:${message.channel.id}`).setLabel("Claim Player").setEmoji("⚽").setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId(`fbu:sp:hint:${message.channel.id}`).setLabel("Hint").setEmoji("💡").setStyle(ButtonStyle.Secondary),
-  );
-  await message.channel.send({ embeds: [embed], components: [row] }).catch(() => undefined);
+  const { template } = await createSpawnInChannel(repo, guildId, message.channel.id, "STANDARD");
+  await message.channel.send(buildSpawnEmbedAndRow(template, cfg.spawnTtlSec, message.channel.id)).catch(() => undefined);
 }
 
-/** Builds standard embed + Claim/Hint buttons for any channel spawn. */
+/** Builds aligned card-box spawn embed + Claim/Hint buttons for any channel spawn. */
 export function buildSpawnEmbedAndRow(
   template: PlayerTemplateData,
   ttlSec: number,
   channelId: string,
   footerLabel?: string,
 ) {
-  const embed = new EmbedBuilder()
-    .setTitle("⚽ A Footballer Has Appeared!")
-    .setColor(0x22c55e)
-    .setDescription(`${buildSpawnHint(template, 1)}\n\nClick **Claim** or use \`/football claim <name>\`!`)
-    .setFooter({ text: `${footerLabel ? `${footerLabel} • ` : ""}Expires in ${ttlSec}s` });
+  const embed = buildCardBoxEmbed(template, undefined, { isSpawn: true, ttlSec, footerLabel });
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`fbu:sp:open:${channelId}`).setLabel("Claim Player").setEmoji("⚽").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`fbu:sp:hint:${channelId}`).setLabel("Hint").setEmoji("💡").setStyle(ButtonStyle.Secondary),

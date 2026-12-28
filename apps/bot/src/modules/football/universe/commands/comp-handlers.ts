@@ -222,16 +222,8 @@ export async function handleAdminGroup(
     const rawKind = interaction.options.getString("kind") ?? "STANDARD";
     const kind = isValidSpawnKind(rawKind) ? rawKind : "STANDARD";
     const { spawn, template } = await createSpawnInChannel(repo, guildId, interaction.channelId, kind);
-    const embed = new EmbedBuilder()
-      .setTitle(`⚽ A ${kind} Footballer Has Appeared!`)
-      .setColor(0x22c55e)
-      .setDescription(`${buildSpawnHint(template, spawn.hintLevel)}\n\nClick **Claim** or run \`/football claim <name>\`!`)
-      .setFooter({ text: `Spawn expires in ${Math.round((spawn.expiresAt.getTime() - Date.now()) / 1000)}s` });
-    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId(`fbu:sp:open:${interaction.channelId}`).setLabel("Claim Player").setEmoji("⚽").setStyle(ButtonStyle.Success),
-      new ButtonBuilder().setCustomId(`fbu:sp:hint:${interaction.channelId}`).setLabel("Hint").setEmoji("💡").setStyle(ButtonStyle.Secondary),
-    );
-    await respond(interaction,{ embeds: [embed], components: [row] });
+    const ttlSec = Math.max(30, Math.round((spawn.expiresAt.getTime() - Date.now()) / 1000));
+    await respond(interaction, buildSpawnEmbedAndRow(template, ttlSec, interaction.channelId, `${kind} Drop`));
     return;
   }
 

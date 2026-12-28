@@ -4,19 +4,17 @@
 
 import {
   ActionRowBuilder,
-  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
   type ChatInputCommandInteraction,
 } from "discord.js";
+import { buildCardBoxEmbed, buildPlayerInspectComponents } from "../card-embeds.js";
 import { customizeClub, getFootballDex, getOwnedCardViews, startFootballClub } from "../club-service.js";
 import {
   buildClubProfileEmbed,
   buildDexEmbed,
-  buildUniversePlayerEmbed,
 } from "../embeds.js";
-import { renderUniverseCardPng } from "../renderer.js";
 import type { FootballRepository } from "../repository.js";
 import { attemptClaimSpawn, claimDailyGuaranteedPlayer } from "../spawn-service.js";
 import { getActiveSquadEvaluation } from "../squad-service.js";
@@ -180,21 +178,24 @@ export async function handleClubSubcommand(
 
   if (sub === "player") {
     const query = interaction.options.getString("query", true).trim();
+    const qLower = query.toLowerCase();
     const owned = await getOwnedCardViews(repo, userId);
-    const matchOwned = owned.find((c) => c.id === query || c.template.name.toLowerCase().includes(query.toLowerCase()));
-    const tpl = matchOwned?.template ?? (await repo.listTemplates()).find((t) => t.id === query || t.name.toLowerCase().includes(query.toLowerCase()));
+    const matchOwned =
+      owned.find((c) => c.id === query || c.templateId === query || c.template.name.toLowerCase() === qLower) ??
+      owned.find((c) => c.template.name.toLowerCase().includes(qLower) || c.template.aliases.some((a) => a.includes(qLower)));
+    const allTemplates = matchOwned ? [] : await repo.listTemplates();
+    const tpl =
+      matchOwned?.template ??
+      allTemplates.find((t) => t.id === query || t.name.toLowerCase() === qLower) ??
+      allTemplates.find((t) => t.name.toLowerCase().includes(qLower) || t.aliases.some((a) => a.includes(qLower)));
     if (!tpl) {
       await respond(interaction, { content: `❌ No player found matching \`${query}\`.`, ephemeral: true });
       return;
     }
-    const png = renderUniverseCardPng(tpl, matchOwned);
-    const embed = buildUniversePlayerEmbed(tpl, matchOwned);
-    if (png) {
-      embed.setImage("attachment://card.png");
-      await respond(interaction, { embeds: [embed], files: [new AttachmentBuilder(png, { name: "card.png" })], ephemeral: true });
-    } else {
-      await respond(interaction, { embeds: [embed], ephemeral: true });
-    }
+    const wallet = await repo.getWallet(userId);
+    const embed = buildCardBoxEmbed(tpl, matchOwned);
+    const components = buildPlayerInspectComponents(tpl, matchOwned, wallet, "card");
+    await respond(interaction, { embeds: [embed], components, ephemeral: true });
     return;
   }
 
@@ -206,9 +207,11 @@ export async function handleClubSubcommand(
         await respond(interaction, { content: `❌ ${daily.error}`, ephemeral: true });
         return;
       }
+      const ownedViews = await getOwnedCardViews(repo, userId);
+      const ownedView = ownedViews.find((c) => c.id === daily.data!.card.id);
       await respond(interaction, {
         content: `🎁 **Daily Player Claimed!** (\`+150 Coins\`, \`+100 Training XP\`)`,
-        embeds: [buildUniversePlayerEmbed(daily.data.template)],
+        embeds: [buildCardBoxEmbed(daily.data.template, ownedView)],
       });
       return;
     }
@@ -217,9 +220,11 @@ export async function handleClubSubcommand(
       await respond(interaction, { content: claim.error ?? "❌ Could not claim spawn.", ephemeral: true });
       return;
     }
+    const ownedViews = await getOwnedCardViews(repo, userId);
+    const ownedView = ownedViews.find((c) => c.id === claim.data!.card.id);
     await respond(interaction, {
       content: `🎉 **${interaction.user.username}** caught **${claim.data.template.name}**! (\`+${claim.data.coinsEarned} Coins\`)`,
-      embeds: [buildUniversePlayerEmbed(claim.data.template)],
+      embeds: [buildCardBoxEmbed(claim.data.template, ownedView)],
       components: [
         new ActionRowBuilder<ButtonBuilder>().addComponents(
           new ButtonBuilder().setCustomId(`fbu:sp:done:${claim.data.spawn.id}`).setLabel(`Claimed by ${interaction.user.username}`).setStyle(ButtonStyle.Secondary).setDisabled(true),

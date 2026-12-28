@@ -5,6 +5,7 @@
 
 import { SEED_PLAYERS, type SeedPlayer } from "@turtle/database";
 import { SEASON_01_CSV } from "./season01-csv.js";
+import { SEASON_01_CLUB_LEAGUES, SEASON_01_PLAYER_META } from "./season01-meta.js";
 import type {
   FootballCardVersion,
   FootballRarity,
@@ -249,9 +250,14 @@ export function buildSeason01Catalog(): { templates: PlayerTemplateData[]; summa
 
     const key = foldText(playerName!);
     const seed = cat === "ICON" ? (seedLookup.icons.get(key) ?? seedLookup.active.get(key)) : (seedLookup.active.get(key) ?? seedLookup.icons.get(key));
+    const override = cat === "ICON" ? undefined : SEASON_01_PLAYER_META[playerId];
     const meta = mapCategoryMeta(cat, ovr);
-    const club = cat === "ICON" ? "Icons" : (seed && seed.club !== "Icons" && seed.club !== "Heroes" ? seed.club : "Global XI");
-    const league = cat === "ICON" ? "Icons & Legends" : (CLUB_LEAGUE_MAP[club] ?? (cat === "TOTY" || cat === "UTOTY" || cat === "HONORABLE_MENTION" ? "TOTY 2026" : "World Football"));
+    const club = cat === "ICON" ? "Icons" : (override?.[0] ?? (seed && seed.club !== "Icons" && seed.club !== "Heroes" ? seed.club : "Global XI"));
+    const league =
+      cat === "ICON"
+        ? "Icons & Legends"
+        : (SEASON_01_CLUB_LEAGUES[club] ?? CLUB_LEAGUE_MAP[club] ?? (cat === "TOTY" || cat === "UTOTY" || cat === "HONORABLE_MENTION" ? "TOTY 2026" : "World Football"));
+    const nationality = override?.[1] ?? seed?.nation ?? "International";
     const foldedAlias = foldText(playerName!);
     const pidAlias = playerId.replaceAll("_", " ");
     const aliasSet = new Set<string>([foldedAlias, pidAlias, ...(seed?.aliases.map(foldText) ?? [])]);
@@ -265,7 +271,7 @@ export function buildSeason01Catalog(): { templates: PlayerTemplateData[]; summa
       slug: cardId,
       name: playerName!,
       aliases: Array.from(aliasSet).filter(Boolean),
-      nationality: seed?.nation ?? "International",
+      nationality,
       club,
       league,
       primaryPos: pos!,

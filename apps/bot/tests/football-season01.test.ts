@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {
+  buildCardBoxEmbed,
+  buildDeepOverviewEmbed,
+  buildPlayerInspectComponents,
+  maskCardDisplayName,
+  renderAlignedCardBox,
+  visualWidth,
+} from "../src/modules/football/universe/card-embeds.js";
 import { computeEffectiveCard, getTemplateCatalog } from "../src/modules/football/universe/catalog-data.js";
 import { startFootballClub, getOwnedCardViews } from "../src/modules/football/universe/club-service.js";
 import { MemoryFootballRepository } from "../src/modules/football/universe/memory-repository.js";
@@ -161,4 +169,50 @@ test("Spawns follow 70% Silver / 25% Gold / 5% Icon distribution and auto-spawn 
     dropped.push(tpl.category);
   }, new Date("2026-12-29T00:15:00Z"), rng);
   assert.equal(dropped.length, 2);
+});
+
+test("Card box embeds align cleanly for spawns (masked) and inspect (Rank Up / Training / Deep Overview)", async () => {
+  const catalog = getTemplateCatalog();
+  assert.equal(catalog.filter((t) => t.club === "Global XI" || t.nationality === "International").length, 0);
+
+  const tah = catalog.find((t) => t.id === "2026_silver_jonathan_tah")!;
+  assert.equal(tah.club, "Bayern Munich");
+  assert.equal(tah.nationality, "Germany");
+  assert.equal(maskCardDisplayName(tah.name), "J------- --H");
+
+  const spawnEmbed = buildCardBoxEmbed(tah, undefined, { isSpawn: true, ttlSec: 300 }).toJSON();
+  assert.ok((spawnEmbed.description ?? "").includes("Training Lvl - 0 , Ranked up - 0"));
+  assert.ok((spawnEmbed.description ?? "").includes("J------- --H"));
+  assert.ok(!(spawnEmbed.description ?? "").includes("JONATHAN TAH"));
+
+  // Check every line inside the code block has equal column width (32 = │ + 30 + │).
+  for (const tpl of [tah, catalog.find((t) => t.id === "2026_utoty_unai_simon")!]) {
+    const rendered = renderAlignedCardBox(tpl);
+    const boxLines = rendered.split("```")[1]!.trim().split("\n");
+    for (const line of boxLines) {
+      assert.equal(visualWidth(line), 32, `Misaligned line in ${tpl.id}: "${line}" (width=${visualWidth(line)})`);
+    }
+  }
+
+  // Owned inspection shows Rank Up, Training, Deep Overview buttons cleanly gated by tokens/XP.
+  const repo = new MemoryFootballRepository();
+  await repo.ensureTemplatesSeeded(catalog);
+  await startFootballClub(repo, "u1", "Coach", { seed: "inspect-1" });
+  const ownedCard = await repo.grantCard("u1", tah.id, "TEST");
+  const view = (await getOwnedCardViews(repo, "u1")).find((c) => c.id === ownedCard.id)!;
+
+  const fullWallet = await repo.getWallet("u1"); // 25 rankTokens, 300 trainingXp
+  const rowsFull = buildPlayerInspectComponents(tah, view, fullWallet, "card");
+  assert.equal(rowsFull[0]!.components.length, 3);
+
+  const emptyWallet = { ...fullWallet, rankTokens: 0, trainingXp: 0 };
+  const rowsEmpty = buildPlayerInspectComponents(tah, view, emptyWallet, "card");
+  assert.equal(rowsEmpty[0]!.components.length, 1); // Deep Overview only
+
+  const deepJson = buildDeepOverviewEmbed(tah, view).toJSON();
+  assert.ok((deepJson.description ?? "").includes("### ⚪ 67 OVR | CB"));
+  assert.ok((deepJson.description ?? "").includes("# JONATHAN TAH"));
+  assert.ok((deepJson.description ?? "").includes("Bayern Munich"));
+  assert.ok((deepJson.description ?? "").includes("PLAYER ATTRIBUTES"));
+  assert.ok((deepJson.description ?? "").includes("PLAYER PROFILE"));
 });
