@@ -8,6 +8,7 @@ import {
   renderAlignedCardBox,
   visualWidth,
 } from "../src/modules/football/universe/card-embeds.js";
+import { buildPlayerAutocompleteChoices } from "../src/modules/football/universe/commands/player-inspect-handlers.js";
 import { computeEffectiveCard, getTemplateCatalog } from "../src/modules/football/universe/catalog-data.js";
 import { startFootballClub, getOwnedCardViews } from "../src/modules/football/universe/club-service.js";
 import { MemoryFootballRepository } from "../src/modules/football/universe/memory-repository.js";
@@ -215,4 +216,13 @@ test("Card box embeds align cleanly for spawns (masked) and inspect (Rank Up / T
   assert.ok((deepJson.description ?? "").includes("Bayern Munich"));
   assert.ok((deepJson.description ?? "").includes("PLAYER ATTRIBUTES"));
   assert.ok((deepJson.description ?? "").includes("PLAYER PROFILE"));
+
+  // Autocomplete recommends owned cards & top Season 01 catalog cleanly within Discord limits.
+  const emptyChoices = await buildPlayerAutocompleteChoices(repo, "u1", "");
+  assert.equal(emptyChoices.length, 25);
+  assert.ok(emptyChoices[0]!.name.startsWith("★ Owned"));
+
+  const tahChoices = await buildPlayerAutocompleteChoices(repo, "u1", "jonathan tah");
+  assert.ok(tahChoices.some((c) => c.value === ownedCard.id));
+  assert.ok(tahChoices.some((c) => c.value === tah.id));
 });

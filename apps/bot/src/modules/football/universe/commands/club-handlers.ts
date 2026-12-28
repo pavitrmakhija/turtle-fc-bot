@@ -189,13 +189,13 @@ export async function handleClubSubcommand(
       allTemplates.find((t) => t.id === query || t.name.toLowerCase() === qLower) ??
       allTemplates.find((t) => t.name.toLowerCase().includes(qLower) || t.aliases.some((a) => a.includes(qLower)));
     if (!tpl) {
-      await respond(interaction, { content: `❌ No player found matching \`${query}\`.`, ephemeral: true });
+      await respond(interaction, { content: `❌ No player found matching \`${query}\`.` });
       return;
     }
     const wallet = await repo.getWallet(userId);
     const embed = buildCardBoxEmbed(tpl, matchOwned);
     const components = buildPlayerInspectComponents(tpl, matchOwned, wallet, "card");
-    await respond(interaction, { embeds: [embed], components, ephemeral: true });
+    await respond(interaction, { embeds: [embed], components });
     return;
   }
 

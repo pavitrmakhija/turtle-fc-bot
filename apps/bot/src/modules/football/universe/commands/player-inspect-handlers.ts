@@ -1,13 +1,20 @@
 /**
- * Interactive handlers for `/football player` Rank Up, Training, and Deep Overview buttons/menus.
+ * Interactive handlers & autocomplete for `/football player`:
+ * live search bar recommendations, Rank Up, Training, and Deep Overview buttons/menus.
  */
 
-import type { ButtonInteraction, StringSelectMenuInteraction } from "discord.js";
+import type {
+  ApplicationCommandOptionChoiceData,
+  AutocompleteInteraction,
+  ButtonInteraction,
+  StringSelectMenuInteraction,
+} from "discord.js";
 import {
   buildCardBoxEmbed,
   buildDeepOverviewEmbed,
   buildPlayerInspectComponents,
 } from "../card-embeds.js";
+import { computeEffectiveCard, getTemplateById, getTemplateCatalog } from "../catalog-data.js";
 import { getOwnedCardViews } from "../club-service.js";
 import {
   applyAttributeTraining,
@@ -16,15 +23,87 @@ import {
 import type { FootballRepository } from "../repository.js";
 import type { OwnedCardView, PlayerTemplateData, TrainingFocus } from "../types.js";
 
-async function resolveInspectTarget(
+function normalizeSearch(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/ø/g, "o")
+    .replace(/ł/g, "l")
+    .replace(/đ/g, "d")
+    .toLowerCase()
+    .trim();
+}
+
+/** Builds up to 25 `/football player` autocomplete recommendations (owned cards first, then Season 01 catalog). */
+export async function buildPlayerAutocompleteChoices(
   repo: FootballRepository,
   userId: string,
+  rawQuery: string,
+): Promise<Array<ApplicationCommandOptionChoiceData<string>>> {
+  const q = normalizeSearch(rawQuery);
+  const owned = await getOwnedCardViews(repo, userId);
+  const catalog = getTemplateCatalog();
+  const choices: Array<ApplicationCommandOptionChoiceData<string>> = [];
+  const usedValues = new Set<string>();
+
+  const matches = (t: PlayerTemplateData, id?: string) => {
+    if (!q) return true;
+    return (
+      normalizeSearch(t.name).includes(q) ||
+      normalizeSearch(t.club).includes(q) ||
+      t.id.toLowerCase().includes(q) ||
+      (id ? id.toLowerCase().includes(q) : false) ||
+      t.aliases.some((a) => normalizeSearch(a).includes(q))
+    );
+  };
+
+  for (const c of owned) {
+    if (!matches(c.template, c.id)) continue;
+    if (usedValues.has(c.id)) continue;
+    usedValues.add(c.id);
+    const label = `★ Owned • ${c.effectiveOvr} ${c.template.primaryPos} • ${c.template.name} [${c.template.category}] R${c.rank} T${c.trainingLevel}`;
+    choices.push({ name: label.slice(0, 100), value: c.id });
+    if (choices.length >= 12 && q.length === 0) break;
+    if (choices.length >= 25) return choices;
+  }
+
+  const sortedCatalog = [...catalog].sort((a, b) => b.baseOvr - a.baseOvr);
+  for (const t of sortedCatalog) {
+    if (!matches(t)) continue;
+    if (usedValues.has(t.id)) continue;
+    usedValues.add(t.id);
+    const label = `${t.baseOvr} ${t.primaryPos} • ${t.name} (${t.club}) [${t.category}]`;
+    choices.push({ name: label.slice(0, 100), value: t.id });
+    if (choices.length >= 25) break;
+  }
+  return choices;
+}
+
+export async function handlePlayerAutocomplete(
+  interaction: AutocompleteInteraction,
+  repo: FootballRepository,
+): Promise<void> {
+  const focused = interaction.options.getFocused(true);
+  if (focused.name !== "query") return;
+  const choices = await buildPlayerAutocompleteChoices(repo, interaction.user.id, String(focused.value ?? ""));
+  await interaction.respond(choices).catch(() => undefined);
+}
+
+async function resolveInspectTarget(
+  repo: FootballRepository,
+  callerUserId: string,
   targetId: string,
 ): Promise<{ tpl: PlayerTemplateData; owned?: OwnedCardView | undefined } | null> {
-  const ownedList = await getOwnedCardViews(repo, userId);
-  const owned = ownedList.find((c) => c.id === targetId || c.templateId === targetId);
-  if (owned) return { tpl: owned.template, owned };
-  const tpl = await repo.getTemplate(targetId);
+  const ownedCard = await repo.getOwnedCard(targetId);
+  if (ownedCard) {
+    const tpl = (await repo.getTemplate(ownedCard.templateId)) ?? getTemplateById(ownedCard.templateId);
+    if (!tpl) return null;
+    const { effectiveOvr, effectiveStats } = computeEffectiveCard(tpl, ownedCard);
+    return { tpl, owned: { ...ownedCard, template: tpl, effectiveOvr, effectiveStats } };
+  }
+  const callerOwned = (await getOwnedCardViews(repo, callerUserId)).find((c) => c.templateId === targetId);
+  if (callerOwned) return { tpl: callerOwned.template, owned: callerOwned };
+  const tpl = (await repo.getTemplate(targetId)) ?? getTemplateById(targetId);
   return tpl ? { tpl, owned: undefined } : null;
 }
 
@@ -44,7 +123,8 @@ export async function handlePlayerInspectButton(
       return true;
     }
     const viewMode = action === "deep" ? "deep" : "card";
-    const wallet = await repo.getWallet(userId);
+    const walletUser = resolved.owned?.ownerId ?? userId;
+    const wallet = await repo.getWallet(walletUser);
     const embed =
       viewMode === "deep"
         ? buildDeepOverviewEmbed(resolved.tpl, resolved.owned)
@@ -129,7 +209,7 @@ export async function handlePlayerInspectSelect(
   const focus = interaction.values[0] as TrainingFocus | undefined;
   if (!cardId || !focus) return true;
 
-  const ownedBefore = (await getOwnedCardViews(repo, userId)).find((c) => c.id === cardId);
+  const ownedBefore = await repo.getOwnedCard(cardId);
   if (!ownedBefore || ownedBefore.ownerId !== userId) {
     await interaction.reply({ content: "🔒 Only the card owner can train this player.", ephemeral: true });
     return true;

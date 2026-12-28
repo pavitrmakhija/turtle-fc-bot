@@ -3,13 +3,14 @@
  * Each command stays cleanly under Discord's 4,000-character API limit.
  */
 
-import { MessageFlags, type ChatInputCommandInteraction } from "discord.js";
+import { MessageFlags, type AutocompleteInteraction, type ChatInputCommandInteraction } from "discord.js";
 import type { SlashCommand } from "../../../../core/types.js";
-import { ensureFootballUniverseSeeded } from "../prisma-repository.js";
+import { ensureFootballUniverseSeeded, getPrismaFootballRepository } from "../prisma-repository.js";
 import { handleClubSubcommand } from "./club-handlers.js";
 import { handleAdminGroup, handleCompetitiveSubcommand } from "./comp-handlers.js";
 import { handleEconomySubcommand } from "./economy-handlers.js";
 import { handleCircuitCommand, handleMatchGroup } from "./match-handlers.js";
+import { handlePlayerAutocomplete } from "./player-inspect-handlers.js";
 import {
   buildFootballAdminCommand,
   buildFootballCoreCommand,
@@ -24,7 +25,7 @@ async function deferFast(interaction: ChatInputCommandInteraction, ephemeral: bo
   await interaction.deferReply(ephemeral ? { flags: MessageFlags.Ephemeral } : undefined);
 }
 
-const EPHEMERAL_FOOTBALL_SUBS = new Set(["help", "club", "dex", "collection", "player", "train", "rankup", "rewards"]);
+const EPHEMERAL_FOOTBALL_SUBS = new Set(["help", "club", "dex", "collection", "train", "rankup", "rewards"]);
 const EPHEMERAL_SQUAD_SUBS = new Set(["edit", "tactics", "save", "roles"]);
 const EPHEMERAL_MATCH_SUBS = new Set(["status"]);
 const EPHEMERAL_SHOP_SUBS = new Set(["store", "sell", "buy"]);
@@ -57,6 +58,12 @@ export const footballUniverseCommand: SlashCommand = {
     if (sub === "events" || sub === "leaderboard") {
       await handleCompetitiveSubcommand(sub, interaction, repo);
     }
+  },
+  async autocomplete(interaction: AutocompleteInteraction, ctx) {
+    const sub = interaction.options.getSubcommand(false);
+    if (sub !== "player") return;
+    const repo = getPrismaFootballRepository(ctx.prisma);
+    await handlePlayerAutocomplete(interaction, repo);
   },
 };
 

@@ -49,7 +49,9 @@ export function buildFootballCoreCommand() {
     )
     .addSubcommand((s) =>
       s.setName("player").setDescription("Inspect player stats & card")
-        .addStringOption((o) => o.setName("query").setDescription("Card ID or name").setRequired(true)),
+        .addStringOption((o) =>
+          o.setName("query").setDescription("Search player name or card ID").setRequired(true).setAutocomplete(true),
+        ),
     )
     .addSubcommand((s) =>
       s.setName("claim").setDescription("Claim channel spawn or daily player")
