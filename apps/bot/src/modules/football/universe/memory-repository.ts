@@ -264,6 +264,7 @@ export class MemoryFootballRepository implements FootballRepository {
         messagesPerSpawn: ECONOMY_CONFIG.spawnDefaultMessages,
         cooldownSec: ECONOMY_CONFIG.spawnDefaultCooldownSec,
         spawnTtlSec: ECONOMY_CONFIG.spawnDefaultTtlSec,
+        autoSpawnChannelId: null, autoSpawnIntervalMin: 15, autoSpawnEnabled: false, lastAutoSpawnAt: null,
         activeEventKey: null, pausedFeatures: [], updatedBy: null, updatedAt: new Date(),
       };
       this.spawnConfigs.set(guildId, cfg);
@@ -275,6 +276,11 @@ export class MemoryFootballRepository implements FootballRepository {
     const next = { ...cur, ...patch, guildId, updatedAt: new Date() };
     this.spawnConfigs.set(guildId, next);
     return { ...next };
+  }
+  async listAutoSpawnConfigs() {
+    return Array.from(this.spawnConfigs.values())
+      .filter((c) => c.autoSpawnEnabled && Boolean(c.autoSpawnChannelId))
+      .map((c) => ({ ...c, channelIds: [...c.channelIds], pausedFeatures: [...c.pausedFeatures] }));
   }
   async createActiveSpawn(spawn: Omit<ActiveSpawnData, "id" | "createdAt" | "claimedBy" | "claimedAt">) {
     const rec: ActiveSpawnData = { ...spawn, id: uid(), claimedBy: null, claimedAt: null, createdAt: new Date() };

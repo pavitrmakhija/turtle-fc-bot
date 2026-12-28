@@ -209,7 +209,7 @@ export async function getOwnedCardViews(repo: FootballRepository, userId: string
   const map = new Map(templates.map((t) => [t.id, t]));
   const views: OwnedCardView[] = [];
   for (const c of cards) {
-    const template = map.get(c.templateId);
+    const template = map.get(c.templateId) ?? (await repo.getTemplate(c.templateId));
     if (!template) continue;
     const { effectiveOvr, effectiveStats } = computeEffectiveCard(template, c);
     views.push({ ...c, template, effectiveOvr, effectiveStats });

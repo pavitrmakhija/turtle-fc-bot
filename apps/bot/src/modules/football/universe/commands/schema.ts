@@ -259,6 +259,12 @@ export function buildFootballAdminCommand() {
         .addBooleanOption((o) => o.setName("enabled").setDescription("Enabled")),
     )
     .addSubcommand((s) =>
+      s.setName("autospawn").setDescription("Set dedicated channel for timed auto-spawns (default 15m)")
+        .addChannelOption((o) => o.setName("channel").setDescription("Channel for automatic spawns (defaults to this channel)"))
+        .addIntegerOption((o) => o.setName("interval_minutes").setDescription("Minutes between spawns (default 15)").setMinValue(1).setMaxValue(1440))
+        .addBooleanOption((o) => o.setName("enabled").setDescription("Enable or disable timed auto-spawns")),
+    )
+    .addSubcommand((s) =>
       s.setName("drop").setDescription("Force a spawn in this channel")
         .addStringOption((o) => o.setName("kind").setDescription("Kind").addChoices(
           { name: "Standard", value: "STANDARD" }, { name: "Rare", value: "RARE" },

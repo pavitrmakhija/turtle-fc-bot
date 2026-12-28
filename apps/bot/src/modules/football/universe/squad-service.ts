@@ -248,10 +248,15 @@ export function evaluateSquadPreset(preset: SquadPresetData, ownedViews: readonl
   };
 }
 
-/** Validates ownership, reservation, and uniqueness of all card instances inside a preset. */
+function footballerIdentityKey(card: OwnedCardView): string {
+  return card.template.playerId ?? card.template.id;
+}
+
+/** Validates ownership, reservation, and uniqueness of all card instances and footballer identities inside a preset. */
 export function validateSquadAssignments(slots: readonly SquadSlotData[], ownedViews: readonly OwnedCardView[]): TxResult<true> {
   const byId = new Map(ownedViews.map((c) => [c.id, c]));
   const seenCards = new Set<string>();
+  const seenFootballers = new Set<string>();
   const seenIdx = new Set<number>();
   for (const s of slots) {
     if (s.slotIndex < 0 || s.slotIndex > 15) return { ok: false, error: `Invalid slot index ${s.slotIndex}` };
@@ -260,8 +265,13 @@ export function validateSquadAssignments(slots: readonly SquadSlotData[], ownedV
     const card = byId.get(s.ownedCardId);
     if (!card) return { ok: false, error: "Squad contains a card you do not own." };
     if (card.reservedReason) return { ok: false, error: `${card.template.name} is reserved (${card.reservedReason}).` };
+    const footballerKey = footballerIdentityKey(card);
+    if (seenFootballers.has(footballerKey)) {
+      return { ok: false, error: `Only one version of ${card.template.name} may appear in the same squad (including substitutes).` };
+    }
     seenIdx.add(s.slotIndex);
     seenCards.add(s.ownedCardId);
+    seenFootballers.add(footballerKey);
   }
   return { ok: true, data: true };
 }
@@ -275,12 +285,12 @@ export function autoBuildSquadSlots(
   const available = ownedViews.filter((c) => !c.reservedReason);
   const defs = UNIVERSE_FORMATIONS[formation] ?? UNIVERSE_FORMATIONS["4-3-3"]!;
   const usedCards = new Set<string>();
-  const usedTemplates = new Set<string>();
+  const usedFootballers = new Set<string>();
   const slots: SquadSlotData[] = [];
 
   for (const def of defs) {
     const scored = available
-      .filter((c) => !usedCards.has(c.id) && !usedTemplates.has(c.templateId))
+      .filter((c) => !usedCards.has(c.id) && !usedFootballers.has(footballerIdentityKey(c)))
       .map((card) => {
         const suit = evaluatePositionSuitability(card, def).score;
         const score = mode === "OVR" ? card.effectiveOvr + suit * 12 : card.effectiveOvr * (0.45 + 0.55 * suit) + suit * 20;
@@ -290,19 +300,24 @@ export function autoBuildSquadSlots(
     const pick = scored[0]?.card;
     if (pick) {
       usedCards.add(pick.id);
-      usedTemplates.add(pick.templateId);
+      usedFootballers.add(footballerIdentityKey(pick));
       slots.push({ slotIndex: def.index, slotLabel: def.label, roleGroup: def.roleGroup, ownedCardId: pick.id });
     }
   }
 
-  // Fill 5 bench spots with highest remaining distinct cards.
+  // Fill 5 bench spots with highest remaining distinct footballers.
   const benchCandidates = available
-    .filter((c) => !usedCards.has(c.id) && !usedTemplates.has(c.templateId))
+    .filter((c) => !usedCards.has(c.id) && !usedFootballers.has(footballerIdentityKey(c)))
     .sort((a, b) => b.effectiveOvr - a.effectiveOvr);
-  for (let i = 0; i < 5 && i < benchCandidates.length; i++) {
-    const c = benchCandidates[i]!;
+  let subSlot = 0;
+  for (const c of benchCandidates) {
+    if (subSlot >= 5) break;
+    const fKey = footballerIdentityKey(c);
+    if (usedFootballers.has(fKey)) continue;
     usedCards.add(c.id);
-    slots.push({ slotIndex: 11 + i, slotLabel: `SUB${i + 1}`, roleGroup: posToRoleGroup(c.template.primaryPos), ownedCardId: c.id });
+    usedFootballers.add(fKey);
+    slots.push({ slotIndex: 11 + subSlot, slotLabel: `SUB${subSlot + 1}`, roleGroup: posToRoleGroup(c.template.primaryPos), ownedCardId: c.id });
+    subSlot += 1;
   }
   return slots;
 }

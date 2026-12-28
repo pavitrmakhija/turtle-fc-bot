@@ -189,6 +189,14 @@ export async function previewAttributeTraining(
   const tpl = await repo.getTemplate(card.templateId);
   if (!tpl) return { ok: false, error: "Player template missing." };
 
+  const isGk = tpl.primaryPos === "GK";
+  if (isGk && focus !== "GOALKEEPING") {
+    return { ok: false, error: "Goalkeepers can only train the **GOALKEEPING** focus (outfield stats are inapplicable)." };
+  }
+  if (!isGk && focus === "GOALKEEPING") {
+    return { ok: false, error: "Outfield players cannot train **GOALKEEPING** (GK stats are inapplicable)." };
+  }
+
   const maxLevelForRank = RANK_STAGES[card.rank]?.maxTrainingLevel ?? 5;
   if (card.trainingLevel >= maxLevelForRank) {
     return { ok: false, error: `Training capped at Lv.${maxLevelForRank} for Rank ${card.rank}. Rank up to unlock higher levels!` };
@@ -219,8 +227,8 @@ export async function previewAttributeTraining(
       gain,
       before: before.effectiveStats,
       after: after.effectiveStats,
-      ovrBefore: Math.min(TRAINING_STAT_CAP, before.effectiveOvr),
-      ovrAfter: Math.min(TRAINING_STAT_CAP, after.effectiveOvr),
+      ovrBefore: before.effectiveOvr,
+      ovrAfter: after.effectiveOvr,
     },
   };
 }

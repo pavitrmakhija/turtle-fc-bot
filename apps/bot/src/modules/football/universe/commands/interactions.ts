@@ -22,8 +22,8 @@ import type { BotContext } from "../../../../core/types.js";
 import { buildUniversePlayerEmbed } from "../embeds.js";
 import { processTimedOutMatch } from "../match-service.js";
 import { ensureFootballUniverseSeeded } from "../prisma-repository.js";
-import { attemptClaimSpawn, buildSpawnHint, createSpawnInChannel } from "../spawn-service.js";
-import type { SpawnConfigData } from "../types.js";
+import { attemptClaimSpawn, buildSpawnHint, createSpawnInChannel, runAutoSpawnTick } from "../spawn-service.js";
+import type { PlayerTemplateData, SpawnConfigData } from "../types.js";
 import { renderCollectionView, renderDexView } from "./club-handlers.js";
 import { handleMatchOrCircuitButton, handleMatchSelect } from "./match-handlers.js";
 
@@ -156,7 +156,26 @@ export async function handleUniverseSpawnMessage(message: Message, ctx: BotConte
   await message.channel.send({ embeds: [embed], components: [row] }).catch(() => undefined);
 }
 
-/** Background sweeper for expired market listings, expired trades, and timed-out match turns. */
+/** Builds standard embed + Claim/Hint buttons for any channel spawn. */
+export function buildSpawnEmbedAndRow(
+  template: PlayerTemplateData,
+  ttlSec: number,
+  channelId: string,
+  footerLabel?: string,
+) {
+  const embed = new EmbedBuilder()
+    .setTitle("⚽ A Footballer Has Appeared!")
+    .setColor(0x22c55e)
+    .setDescription(`${buildSpawnHint(template, 1)}\n\nClick **Claim** or use \`/football claim <name>\`!`)
+    .setFooter({ text: `${footerLabel ? `${footerLabel} • ` : ""}Expires in ${ttlSec}s` });
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`fbu:sp:open:${channelId}`).setLabel("Claim Player").setEmoji("⚽").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`fbu:sp:hint:${channelId}`).setLabel("Hint").setEmoji("💡").setStyle(ButtonStyle.Secondary),
+  );
+  return { embeds: [embed], components: [row] };
+}
+
+/** Background sweeper for expired market listings, trades, timed-out turns, and scheduled auto-spawns. */
 export function startFootballSweeper(ctx: BotContext): NodeJS.Timeout {
   return setInterval(async () => {
     try {
@@ -167,6 +186,13 @@ export function startFootballSweeper(ctx: BotContext): NodeJS.Timeout {
       for (const m of active) {
         await processTimedOutMatch(repo, m.id);
       }
+      await runAutoSpawnTick(repo, async (cfg, spawn, template) => {
+        if (!cfg.autoSpawnChannelId) return;
+        const ch = await ctx.client.channels.fetch(cfg.autoSpawnChannelId).catch(() => null);
+        if (!ch || !("send" in ch) || typeof ch.send !== "function") return;
+        const ttlSec = Math.max(30, Math.round((spawn.expiresAt.getTime() - Date.now()) / 1000));
+        await ch.send(buildSpawnEmbedAndRow(template, ttlSec, cfg.autoSpawnChannelId, `Auto-Spawn (${cfg.autoSpawnIntervalMin}m)`)).catch(() => undefined);
+      });
     } catch (err) {
       console.error("[football:sweeper]", err);
     }

@@ -3,7 +3,7 @@
  * rate-limiting against machine-speed guessing, expiry, atomic claims, and daily guaranteed drops.
  */
 
-import { ECONOMY_CONFIG, SPAWN_RARITY_TABLES } from "./balance.js";
+import { ECONOMY_CONFIG, SPAWN_CATEGORY_TABLES, SPAWN_RARITY_TABLES } from "./balance.js";
 import { normalizeText } from "../catalog.js";
 import type { FootballRepository, TxResult } from "./repository.js";
 import { pickOne, pickWeighted, type RngFn } from "./rng.js";
@@ -12,6 +12,8 @@ import type {
   FootballRarity,
   OwnedCardData,
   PlayerTemplateData,
+  SeasonCardCategory,
+  SpawnConfigData,
   SpawnKind,
 } from "./types.js";
 
@@ -41,7 +43,7 @@ export function buildSpawnHint(template: PlayerTemplateData, hintLevel = 0): str
       return word[0] + "_".repeat(Math.max(1, word.length - 2)) + (hintLevel >= 1 ? word[word.length - 1] : "");
     })
     .join(" ");
-  const extras = [`Pos: ${template.primaryPos}`, `Nation: ${template.nationality}`, `League: ${template.league}`, `Rarity: ${template.rarity}`];
+  const extras = [`Pos: ${template.primaryPos}`, `Category: ${template.category}`, `Nation: ${template.nationality}`, `League: ${template.league}`, `Rarity: ${template.rarity}`];
   if (hintLevel >= 1) extras.push(`Club: ${template.club}`);
   return `${extras.join(" • ")}\nHint: \`${masked}\``;
 }
@@ -60,6 +62,18 @@ export function rollTemplateForSpawn(
     return true;
   });
   const pool = filtered.length > 0 ? filtered : templates;
+  const catTable = SPAWN_CATEGORY_TABLES[kind];
+  const catEntries = (Object.entries(catTable) as Array<[SeasonCardCategory, number | undefined]>)
+    .filter(([, w]) => (w ?? 0) > 0)
+    .filter(([c]) => pool.some((t) => t.category === c))
+    .map(([value, weight]) => ({ value, weight: weight! }));
+
+  if (catEntries.length > 0) {
+    const category = pickWeighted(catEntries, rng);
+    const candidates = pool.filter((t) => t.category === category);
+    return pickOne(candidates.length > 0 ? candidates : pool, rng);
+  }
+
   const table = SPAWN_RARITY_TABLES[kind];
   const entries = (Object.entries(table) as Array<[FootballRarity, number]>)
     .filter(([r, w]) => w > 0 && pool.some((t) => t.rarity === r))
@@ -67,6 +81,29 @@ export function rollTemplateForSpawn(
   const rarity = entries.length > 0 ? pickWeighted(entries, rng) : pool[0]!.rarity;
   const candidates = pool.filter((t) => t.rarity === rarity);
   return pickOne(candidates.length > 0 ? candidates : pool, rng);
+}
+
+/** Runs one scheduled tick for every guild with an enabled auto-spawn channel (e.g. every 15 minutes). */
+export async function runAutoSpawnTick(
+  repo: FootballRepository,
+  onSpawnReady: (cfg: SpawnConfigData, spawn: ActiveSpawnData, template: PlayerTemplateData) => Promise<void>,
+  now = new Date(),
+  rng: RngFn = Math.random,
+): Promise<number> {
+  const configs = await repo.listAutoSpawnConfigs();
+  let spawnedCount = 0;
+  for (const cfg of configs) {
+    if (!cfg.autoSpawnEnabled || !cfg.autoSpawnChannelId || cfg.pausedFeatures.includes("spawns")) continue;
+    const intervalMs = Math.max(1, cfg.autoSpawnIntervalMin || 15) * 60_000;
+    const lastMs = cfg.lastAutoSpawnAt ? new Date(cfg.lastAutoSpawnAt).getTime() : 0;
+    if (lastMs > 0 && now.getTime() - lastMs < intervalMs) continue;
+
+    await repo.upsertSpawnConfig(cfg.guildId, { lastAutoSpawnAt: now });
+    const { spawn, template } = await createSpawnInChannel(repo, cfg.guildId, cfg.autoSpawnChannelId, "STANDARD", { rng });
+    await onSpawnReady(cfg, spawn, template);
+    spawnedCount += 1;
+  }
+  return spawnedCount;
 }
 
 /** Spawns a player into a channel using guild spawn config and returns spawn + template. */

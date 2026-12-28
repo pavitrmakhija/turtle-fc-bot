@@ -11,6 +11,15 @@ export type FootballRarity =
   | "WORLD_CLASS"
   | "LEGENDARY";
 
+export type SeasonCardCategory =
+  | "SILVER"
+  | "GOLD"
+  | "ICON"
+  | "TOTY"
+  | "HONORABLE_MENTION"
+  | "UTOTY"
+  | "STANDARD";
+
 export type FootballCardVersion =
   | "BASE"
   | "RISING_STAR"
@@ -86,6 +95,7 @@ export interface TacticsConfig {
 
 export interface PlayerTemplateData {
   id: string;
+  playerId: string | null;
   basePlayerId: number | null;
   slug: string;
   name: string;
@@ -98,17 +108,19 @@ export interface PlayerTemplateData {
   baseOvr: number;
   rarity: FootballRarity;
   cardVersion: FootballCardVersion;
-  pac: number;
-  sho: number;
-  pas: number;
-  dri: number;
-  def: number;
-  phy: number;
-  gkReflexes: number;
-  gkPositioning: number;
-  gkHandling: number;
-  gkDiving: number;
-  gkDistribution: number;
+  category: SeasonCardCategory;
+  season: string;
+  pac: number | null;
+  sho: number | null;
+  pas: number | null;
+  dri: number | null;
+  def: number | null;
+  phy: number | null;
+  gkReflexes: number | null;
+  gkPositioning: number | null;
+  gkHandling: number | null;
+  gkDiving: number | null;
+  gkDistribution: number | null;
   weakFoot: number;
   skillRating: number;
   preferredFoot: "Right" | "Left" | "Both";
@@ -149,17 +161,17 @@ export interface OwnedCardView extends OwnedCardData {
 }
 
 export interface EffectiveStats {
-  pac: number;
-  sho: number;
-  pas: number;
-  dri: number;
-  def: number;
-  phy: number;
-  gkReflexes: number;
-  gkPositioning: number;
-  gkHandling: number;
-  gkDiving: number;
-  gkDistribution: number;
+  pac: number | null;
+  sho: number | null;
+  pas: number | null;
+  dri: number | null;
+  def: number | null;
+  phy: number | null;
+  gkReflexes: number | null;
+  gkPositioning: number | null;
+  gkHandling: number | null;
+  gkDiving: number | null;
+  gkDistribution: number | null;
 }
 
 export interface FootballWalletData {
@@ -269,6 +281,10 @@ export interface SpawnConfigData {
   messagesPerSpawn: number;
   cooldownSec: number;
   spawnTtlSec: number;
+  autoSpawnChannelId: string | null;
+  autoSpawnIntervalMin: number;
+  autoSpawnEnabled: boolean;
+  lastAutoSpawnAt: Date | null;
   activeEventKey: string | null;
   pausedFeatures: string[];
   updatedBy: string | null;

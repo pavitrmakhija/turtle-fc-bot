@@ -102,14 +102,17 @@ export function resolveCircuitStep(
     return { scored: false, outcome: "MISS", line: "Circuit already completed." };
   }
   const rng = createSeededRng((run.seed + run.cursor * 4099) >>> 0);
+  const sho = attackerStats.sho ?? 60;
+  const dri = attackerStats.dri ?? 60;
+  const pas = attackerStats.pas ?? 60;
   const relevantStat =
     action === "shoot_first"
-      ? attackerStats.sho
+      ? sho
       : action === "skill_move"
-        ? attackerStats.dri
+        ? dri
         : action === "pass_across"
-          ? attackerStats.pas
-          : (attackerStats.sho + attackerStats.dri) / 2;
+          ? pas
+          : (sho + dri) / 2;
 
   const isBest = action === scenario.bestAction;
   if (isBest) run.bestDecisionHits += 1;

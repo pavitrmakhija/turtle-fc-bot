@@ -123,7 +123,7 @@ test("Stage 2: squad validation, bench isolation from XI OVR, chemistry bounds, 
   // Stacking high-rated icon on the bench must NOT inflate starting XI OVR.
   const xiBefore = ev.data!.startingXiOvr;
   const benchBefore = ev.data!.benchOvr;
-  const legendCard = await repo.grantCard("u1", "pl_1", "TEST"); // 96 OVR Pelé
+  const legendCard = await repo.grantCard("u1", "2026_utoty_harry_kane", "TEST"); // 95 OVR UTOTY Harry Kane
   const updatedViews = await getOwnedCardViews(repo, "u1");
   const preset = {
     ...ev.data!.preset,
@@ -148,8 +148,8 @@ test("Stage 2: rank-up guaranteed + duplicate discount + non-destructive Breakth
   const repo = await setupRepo();
   await startFootballClub(repo, "u1", "Coach", { seed: "tr-1" });
   await repo.applyWalletDelta("u1", { COINS: 10000, RANK_TOKENS: 200, TRAINING_XP: 2000 }, "TEST_FUND");
-  const cards = await repo.listOwnedCards("u1");
-  const target = cards[0]!;
+  const views = await getOwnedCardViews(repo, "u1");
+  const target = views.find((c) => c.template.primaryPos !== "GK")!;
   const dup = await repo.grantCard("u1", target.templateId, "TEST_DUP");
 
   const prev = await previewRankUp(repo, "u1", target.id);
@@ -163,7 +163,7 @@ test("Stage 2: rank-up guaranteed + duplicate discount + non-destructive Breakth
   assert.equal(await repo.getOwnedCard(dup.id), null, "Duplicate should be consumed");
 
   // Breakthrough: force failure (rng=0.99) — card MUST survive & pity triggers guarantee at threshold!
-  const card2 = cards[1]!;
+  const card2 = views.find((c) => c.id !== target.id)!;
   const fail1 = await performBreakthroughTraining(repo, "u1", card2.id, () => 0.99);
   assert.equal(fail1.ok, true);
   assert.equal(fail1.data!.succeeded, false);
@@ -178,7 +178,7 @@ test("Stage 2: rank-up guaranteed + duplicate discount + non-destructive Breakth
   // Attribute training preview + apply respects caps.
   const tPrev = await previewAttributeTraining(repo, "u1", target.id, "PACE");
   assert.equal(tPrev.ok, true);
-  assert.ok(tPrev.data!.after.pac > tPrev.data!.before.pac);
+  assert.ok((tPrev.data!.after.pac ?? 0) > (tPrev.data!.before.pac ?? 0));
   const tApply = await applyAttributeTraining(repo, "u1", target.id, "PACE");
   assert.equal(tApply.ok, true);
   assert.equal(tApply.data!.card.trainingLevel, 1);

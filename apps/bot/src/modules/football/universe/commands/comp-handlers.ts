@@ -23,7 +23,7 @@ import { createFootballMatch } from "../match-service.js";
 import type { FootballRepository } from "../repository.js";
 import { buildSpawnHint, createSpawnInChannel } from "../spawn-service.js";
 import type { FootballTournamentFormat } from "../types.js";
-import { invalidateSpawnCache } from "./interactions.js";
+import { buildSpawnEmbedAndRow, invalidateSpawnCache } from "./interactions.js";
 import { respond } from "./reply.js";
 
 export async function handleCompetitiveSubcommand(
@@ -178,8 +178,41 @@ export async function handleAdminGroup(
     const channelIds = ch ? Array.from(new Set([...cur.channelIds, ch.id])) : cur.channelIds;
     const updated = await adminConfigureSpawns(repo, guildId, interaction.user.id, { channelIds, messagesPerSpawn: msgs, enabled });
     invalidateSpawnCache(guildId);
-    await respond(interaction,{
+    await respond(interaction, {
       content: `✅ Spawn config saved: enabled=\`${updated.enabled}\`, messages=\`${updated.messagesPerSpawn}\`, channels=${updated.channelIds.length > 0 ? updated.channelIds.map((c) => `<#${c}>`).join(", ") : "*All*"}`,
+      ephemeral: true,
+    });
+    return;
+  }
+
+  if (sub === "autospawn") {
+    const ch = interaction.options.getChannel("channel");
+    const interval = interaction.options.getInteger("interval_minutes") ?? 15;
+    const enabled = interaction.options.getBoolean("enabled") ?? true;
+    const targetChannelId = ch?.id ?? interaction.channelId;
+
+    const updated = await adminConfigureSpawns(repo, guildId, interaction.user.id, {
+      autoSpawnChannelId: enabled ? targetChannelId : null,
+      autoSpawnIntervalMin: interval,
+      autoSpawnEnabled: enabled,
+      lastAutoSpawnAt: enabled ? new Date() : null,
+    });
+    invalidateSpawnCache(guildId);
+
+    if (!enabled) {
+      await respond(interaction, { content: "⏸️ Timed auto-spawning disabled for this server.", ephemeral: true });
+      return;
+    }
+
+    const { template } = await createSpawnInChannel(repo, guildId, targetChannelId, "STANDARD");
+    const payload = buildSpawnEmbedAndRow(template, updated.spawnTtlSec, targetChannelId, `Auto-Spawn (every ${updated.autoSpawnIntervalMin}m)`);
+    const fetched = await interaction.client.channels.fetch(targetChannelId).catch(() => null);
+    if (fetched && "send" in fetched && typeof fetched.send === "function") {
+      await fetched.send(payload).catch(() => undefined);
+    }
+
+    await respond(interaction, {
+      content: `✅ Timed auto-spawns enabled in <#${targetChannelId}> every **${updated.autoSpawnIntervalMin} minutes** (70% Silver / 25% Gold / 5% Icon). First card dropped!`,
       ephemeral: true,
     });
     return;

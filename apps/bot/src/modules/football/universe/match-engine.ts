@@ -319,9 +319,10 @@ export function resolveMatchPhase(
   const shooter = pickOne(atk.starters.filter((p) => p.roleGroup === "FWD").concat(attackers.slice(0, 2)), rng);
   const creator = pickOne(atk.starters.filter((p) => p.roleGroup === "MID").concat(attackers), rng);
 
-  const atkPower = avgStat(attackers, (p) => (p.stats.pac + p.stats.sho + p.stats.pas + p.stats.dri) / 4);
-  const defPower = avgStat(defenders, (p) => (p.stats.def + p.stats.phy + p.stats.pac * 0.4) / 2.4);
-  const gkPower = ((gk.stats.gkReflexes + gk.stats.gkPositioning + gk.stats.gkDiving + gk.stats.gkHandling) / 4) * staminaFactor(gk.stamina);
+  const statOr = (val: number | null | undefined, fallback = 20) => val ?? fallback;
+  const atkPower = avgStat(attackers, (p) => (statOr(p.stats.pac) + statOr(p.stats.sho) + statOr(p.stats.pas) + statOr(p.stats.dri)) / 4);
+  const defPower = avgStat(defenders, (p) => (statOr(p.stats.def) + statOr(p.stats.phy) + statOr(p.stats.pac) * 0.4) / 2.4);
+  const gkPower = ((statOr(gk.stats.gkReflexes) + statOr(gk.stats.gkPositioning) + statOr(gk.stats.gkDiving) + statOr(gk.stats.gkHandling)) / 4) * staminaFactor(gk.stamina);
   const tactics = computeTacticalTradeoff(atk, def);
   const rule = ACTION_COUNTERS[atkAction];
 
@@ -447,7 +448,7 @@ export function resolvePenaltyRound(state: LiveMatchState, shooterDir: PenaltyDi
   const gk = def.starters.find((p) => p.roleGroup === "GK") ?? def.starters[0]!;
   const guessedRight = shooterDir === keeperDir;
   const baseScore = guessedRight ? 0.42 : 0.88;
-  const mod = (taker.stats.sho - gk.stats.gkReflexes) * 0.004 + getPlaystyleModifier(gk.playstyles, "penalty") * -1;
+  const mod = (((taker.stats.sho ?? 50) - (gk.stats.gkReflexes ?? 50)) * 0.004) + getPlaystyleModifier(gk.playstyles, "penalty") * -1;
   const scored = rng() < clamp(baseScore + mod, 0.2, 0.96);
   if (scored) {
     if (side === "HOME") state.homePens += 1; else state.awayPens += 1;

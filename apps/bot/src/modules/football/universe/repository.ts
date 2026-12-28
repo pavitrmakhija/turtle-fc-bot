@@ -96,6 +96,7 @@ export interface FootballRepository {
   // Spawns
   getSpawnConfig(guildId: string): Promise<SpawnConfigData>;
   upsertSpawnConfig(guildId: string, patch: Partial<SpawnConfigData>): Promise<SpawnConfigData>;
+  listAutoSpawnConfigs(): Promise<SpawnConfigData[]>;
   createActiveSpawn(spawn: Omit<ActiveSpawnData, "id" | "createdAt" | "claimedBy" | "claimedAt">): Promise<ActiveSpawnData>;
   getActiveSpawn(channelId: string): Promise<ActiveSpawnData | null>;
   claimSpawnAtomic(

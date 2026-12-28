@@ -131,9 +131,16 @@ export async function handleMatchGroup(
 }
 
 function topAttackerStats(owned: Awaited<ReturnType<typeof getOwnedCardViews>>) {
-  const topFwd = [...owned].sort((a, b) => b.effectiveStats.sho - a.effectiveStats.sho)[0];
+  const topFwd = [...owned]
+    .filter((c) => c.template.primaryPos !== "GK")
+    .sort((a, b) => (b.effectiveStats.sho ?? 0) - (a.effectiveStats.sho ?? 0))[0];
   return topFwd
-    ? { sho: topFwd.effectiveStats.sho, dri: topFwd.effectiveStats.dri, pas: topFwd.effectiveStats.pas, pac: topFwd.effectiveStats.pac }
+    ? {
+        sho: topFwd.effectiveStats.sho ?? 68,
+        dri: topFwd.effectiveStats.dri ?? 68,
+        pas: topFwd.effectiveStats.pas ?? 64,
+        pac: topFwd.effectiveStats.pac ?? 68,
+      }
     : { sho: 68, dri: 68, pas: 64, pac: 68 };
 }
 

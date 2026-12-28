@@ -28,38 +28,92 @@ import type {
 
 let templatesCache: PlayerTemplateData[] | null = null;
 
+function toTemplateData(t: PlayerTemplateData) {
+  return {
+    id: t.id,
+    playerId: t.playerId,
+    basePlayerId: t.basePlayerId,
+    slug: t.slug,
+    name: t.name,
+    aliases: t.aliases,
+    nationality: t.nationality,
+    club: t.club,
+    league: t.league,
+    primaryPos: t.primaryPos,
+    secondaryPositions: t.secondaryPositions,
+    baseOvr: t.baseOvr,
+    rarity: t.rarity,
+    cardVersion: t.cardVersion,
+    category: t.category,
+    season: t.season,
+    pac: t.pac,
+    sho: t.sho,
+    pas: t.pas,
+    dri: t.dri,
+    def: t.def,
+    phy: t.phy,
+    gkReflexes: t.gkReflexes,
+    gkPositioning: t.gkPositioning,
+    gkHandling: t.gkHandling,
+    gkDiving: t.gkDiving,
+    gkDistribution: t.gkDistribution,
+    weakFoot: t.weakFoot,
+    skillRating: t.skillRating,
+    preferredFoot: t.preferredFoot,
+    workRateAtt: t.workRateAtt,
+    workRateDef: t.workRateDef,
+    playstyles: t.playstyles,
+    obtainHint: t.obtainHint,
+    tradeEligible: t.tradeEligible,
+    isBeginnerPool: t.isBeginnerPool,
+    cardImageUrl: t.cardImageUrl,
+  };
+}
+
 export function createClubRepoOps(prisma: PrismaClient) {
   return {
     async ensureTemplatesSeeded(templates: readonly PlayerTemplateData[]) {
-      const existingCount = await prisma.playerTemplate.count();
-      if (existingCount >= templates.length) return;
-      templatesCache = null;
-      await prisma.playerTemplate.createMany({
-        data: templates.map((t) => ({
-          id: t.id, basePlayerId: t.basePlayerId, slug: t.slug, name: t.name, aliases: t.aliases,
-          nationality: t.nationality, club: t.club, league: t.league, primaryPos: t.primaryPos,
-          secondaryPositions: t.secondaryPositions, baseOvr: t.baseOvr, rarity: t.rarity, cardVersion: t.cardVersion,
-          pac: t.pac, sho: t.sho, pas: t.pas, dri: t.dri, def: t.def, phy: t.phy,
-          gkReflexes: t.gkReflexes, gkPositioning: t.gkPositioning, gkHandling: t.gkHandling,
-          gkDiving: t.gkDiving, gkDistribution: t.gkDistribution,
-          weakFoot: t.weakFoot, skillRating: t.skillRating, preferredFoot: t.preferredFoot,
-          workRateAtt: t.workRateAtt, workRateDef: t.workRateDef, playstyles: t.playstyles,
-          obtainHint: t.obtainHint, tradeEligible: t.tradeEligible, isBeginnerPool: t.isBeginnerPool,
-          cardImageUrl: t.cardImageUrl,
-        })),
-        skipDuplicates: true,
+      const targetIds = templates.map((t) => t.id);
+      const existing = await prisma.playerTemplate.findMany({
+        where: { id: { in: targetIds } },
+        select: { id: true, category: true, playerId: true, pac: true, gkReflexes: true, primaryPos: true },
       });
+      const existingMap = new Map(existing.map((r) => [r.id, r]));
+      const toCreate = templates.filter((t) => !existingMap.has(t.id));
+      const toUpdate = templates.filter((t) => {
+        const cur = existingMap.get(t.id);
+        if (!cur) return false;
+        const staleNull = t.primaryPos === "GK" ? cur.pac !== null : cur.gkReflexes !== null;
+        return cur.category !== t.category || cur.playerId !== t.playerId || staleNull;
+      });
+      if (toCreate.length === 0 && toUpdate.length === 0) return;
+
+      templatesCache = null;
+      if (toCreate.length > 0) {
+        await prisma.playerTemplate.createMany({
+          data: toCreate.map(toTemplateData),
+          skipDuplicates: true,
+        });
+      }
+      for (const t of toUpdate) {
+        const payload = toTemplateData(t);
+        await prisma.playerTemplate.update({ where: { id: t.id }, data: payload });
+      }
     },
 
     async getTemplate(id: string) {
-      if (templatesCache) return templatesCache.find((t) => t.id === id) ?? null;
+      if (templatesCache) {
+        const cached = templatesCache.find((t) => t.id === id);
+        if (cached) return cached;
+      }
       const r = await prisma.playerTemplate.findUnique({ where: { id } });
       return r ? mapTemplateRow(r as unknown as Record<string, unknown>) : null;
     },
 
     async listTemplates() {
       if (templatesCache) return templatesCache;
-      const rows = await prisma.playerTemplate.findMany();
+      const seasonRows = await prisma.playerTemplate.findMany({ where: { season: "2026" } });
+      const rows = seasonRows.length > 0 ? seasonRows : await prisma.playerTemplate.findMany();
       const mapped = rows.map((r) => mapTemplateRow(r as unknown as Record<string, unknown>));
       if (mapped.length > 0) templatesCache = mapped;
       return mapped;
@@ -338,6 +392,13 @@ export function createClubRepoOps(prisma: PrismaClient) {
         create: { ...(patch as Prisma.FootballSpawnConfigCreateInput), guildId },
       });
       return r as unknown as SpawnConfigData;
+    },
+
+    async listAutoSpawnConfigs(): Promise<SpawnConfigData[]> {
+      const rows = await prisma.footballSpawnConfig.findMany({
+        where: { autoSpawnEnabled: true, autoSpawnChannelId: { not: null } },
+      });
+      return rows as unknown as SpawnConfigData[];
     },
 
     async createActiveSpawn(spawn: Omit<ActiveSpawnData, "id" | "createdAt" | "claimedBy" | "claimedAt">) {

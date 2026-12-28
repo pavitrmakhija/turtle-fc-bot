@@ -108,7 +108,17 @@ export async function adminConfigureSpawns(
   repo: FootballRepository,
   guildId: string,
   actorId: string,
-  patch: { enabled?: boolean | undefined; channelIds?: string[] | undefined; messagesPerSpawn?: number | undefined; cooldownSec?: number | undefined; activeEventKey?: string | null | undefined },
+  patch: {
+    enabled?: boolean | undefined;
+    channelIds?: string[] | undefined;
+    messagesPerSpawn?: number | undefined;
+    cooldownSec?: number | undefined;
+    activeEventKey?: string | null | undefined;
+    autoSpawnChannelId?: string | null | undefined;
+    autoSpawnIntervalMin?: number | undefined;
+    autoSpawnEnabled?: boolean | undefined;
+    lastAutoSpawnAt?: Date | null | undefined;
+  },
 ) {
   const cleanPatch: Partial<SpawnConfigData> = { updatedBy: actorId };
   if (patch.enabled !== undefined) cleanPatch.enabled = patch.enabled;
@@ -116,6 +126,10 @@ export async function adminConfigureSpawns(
   if (patch.messagesPerSpawn !== undefined) cleanPatch.messagesPerSpawn = Math.max(5, Math.min(200, patch.messagesPerSpawn));
   if (patch.cooldownSec !== undefined) cleanPatch.cooldownSec = Math.max(30, Math.min(3600, patch.cooldownSec));
   if (patch.activeEventKey !== undefined) cleanPatch.activeEventKey = patch.activeEventKey;
+  if (patch.autoSpawnChannelId !== undefined) cleanPatch.autoSpawnChannelId = patch.autoSpawnChannelId;
+  if (patch.autoSpawnIntervalMin !== undefined) cleanPatch.autoSpawnIntervalMin = Math.max(1, Math.min(1440, patch.autoSpawnIntervalMin));
+  if (patch.autoSpawnEnabled !== undefined) cleanPatch.autoSpawnEnabled = patch.autoSpawnEnabled;
+  if (patch.lastAutoSpawnAt !== undefined) cleanPatch.lastAutoSpawnAt = patch.lastAutoSpawnAt;
   const updated = await repo.upsertSpawnConfig(guildId, cleanPatch);
   await repo.appendAdminAudit(guildId, actorId, "SPAWN_CONFIG_UPDATE", patch);
   return updated;

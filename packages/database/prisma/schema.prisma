@@ -560,6 +560,7 @@ model FootballRewardClaim {
 
 model PlayerTemplate {
   id                 String              @id
+  playerId           String?
   basePlayerId       Int?
   slug               String              @unique
   name               String
@@ -572,17 +573,19 @@ model PlayerTemplate {
   baseOvr            Int
   rarity             FootballRarity
   cardVersion        FootballCardVersion @default(BASE)
-  pac                Int
-  sho                Int
-  pas                Int
-  dri                Int
-  def                Int
-  phy                Int
-  gkReflexes         Int                 @default(20)
-  gkPositioning      Int                 @default(20)
-  gkHandling         Int                 @default(20)
-  gkDiving           Int                 @default(20)
-  gkDistribution     Int                 @default(20)
+  category           String              @default("STANDARD")
+  season             String              @default("2026")
+  pac                Int?
+  sho                Int?
+  pas                Int?
+  dri                Int?
+  def                Int?
+  phy                Int?
+  gkReflexes         Int?
+  gkPositioning      Int?
+  gkHandling         Int?
+  gkDiving           Int?
+  gkDistribution     Int?
   weakFoot           Int                 @default(3)
   skillRating        Int                 @default(3)
   preferredFoot      String              @default("Right")
@@ -597,6 +600,9 @@ model PlayerTemplate {
   instances   OwnedCard[]
   discoveries DexDiscovery[]
 
+  @@index([playerId])
+  @@index([category])
+  @@index([season])
   @@index([rarity])
   @@index([primaryPos])
   @@index([league])
@@ -704,16 +710,20 @@ model FootballTacticPreset {
 }
 
 model FootballSpawnConfig {
-  guildId          String   @id
-  enabled          Boolean  @default(true)
-  channelIds       String[] @default([])
-  messagesPerSpawn Int      @default(16)
-  cooldownSec      Int      @default(180)
-  spawnTtlSec      Int      @default(300)
-  activeEventKey   String?
-  pausedFeatures   String[] @default([])
-  updatedBy        String?
-  updatedAt        DateTime @updatedAt
+  guildId              String    @id
+  enabled              Boolean   @default(true)
+  channelIds           String[]  @default([])
+  messagesPerSpawn     Int       @default(16)
+  cooldownSec          Int       @default(180)
+  spawnTtlSec          Int       @default(300)
+  autoSpawnChannelId   String?
+  autoSpawnIntervalMin Int       @default(15)
+  autoSpawnEnabled     Boolean   @default(false)
+  lastAutoSpawnAt      DateTime?
+  activeEventKey       String?
+  pausedFeatures       String[]  @default([])
+  updatedBy            String?
+  updatedAt            DateTime  @updatedAt
 }
 
 model FootballActiveSpawn {
