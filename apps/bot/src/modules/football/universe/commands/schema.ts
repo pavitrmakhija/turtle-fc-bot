@@ -10,8 +10,8 @@ import { FORMATION_NAMES } from "../squad-service.js";
 
 export function buildFootballCoreCommand() {
   return new SlashCommandBuilder()
-    .setName("football")
-    .setDescription("Football Club Universe — club, Dex, players, training, Circuit & rankings")
+    .setName("fc")
+    .setDescription("Football Club Universe — club, Dex, info, catching, training & rankings")
     .addSubcommand((s) =>
       s.setName("start").setDescription("Found your club with a randomized 11+5 squad")
         .addStringOption((o) => o.setName("name").setDescription("Club name (2-28 chars)").setMinLength(2).setMaxLength(28))
@@ -48,13 +48,16 @@ export function buildFootballCoreCommand() {
         .addIntegerOption((o) => o.setName("page").setDescription("Page").setMinValue(1)),
     )
     .addSubcommand((s) =>
-      s.setName("player").setDescription("Inspect player stats & card")
+      s.setName("info").setDescription("Inspect an owned player card")
         .addStringOption((o) =>
-          o.setName("query").setDescription("Search player name or card ID").setRequired(true).setAutocomplete(true),
+          o.setName("query").setDescription("Owned card name or card ID").setRequired(true).setAutocomplete(true),
+        )
+        .addUserOption((o) =>
+          o.setName("user").setDescription("Manager whose owned card to view (defaults to you)"),
         ),
     )
     .addSubcommand((s) =>
-      s.setName("claim").setDescription("Claim channel spawn or daily player")
+      s.setName("catch").setDescription("Catch a spawned footballer or collect your daily player")
         .addStringOption((o) => o.setName("guess").setDescription("Spawn guess (omit for daily)")),
     )
     .addSubcommand((s) =>
@@ -106,7 +109,7 @@ export function buildFootballCoreCommand() {
 
 export function buildFootballSquadCommand() {
   return new SlashCommandBuilder()
-    .setName("fsquad")
+    .setName("fcsquad")
     .setDescription("Football Squad Builder — 11+5 XI, formations, tactics & presets")
     .addSubcommand((s) => s.setName("view").setDescription("View pitch, XI OVR, Bench OVR & Chemistry"))
     .addSubcommand((s) =>
@@ -160,7 +163,7 @@ export function buildFootballSquadCommand() {
 
 export function buildFootballMatchCommand() {
   return new SlashCommandBuilder()
-    .setName("fmatch")
+    .setName("fcmatch")
     .setDescription("Football Matches — live H2H, CPU clubs, Ranked & Tournaments")
     .addSubcommand((s) =>
       s.setName("cpu").setDescription("Play vs a labeled CPU club")
@@ -202,7 +205,7 @@ export function buildFootballMatchCommand() {
 
 export function buildFootballShopCommand() {
   return new SlashCommandBuilder()
-    .setName("fshop")
+    .setName("fcshop")
     .setDescription("Football Store, Packs, Player Market & Direct Trading")
     .addSubcommand((s) =>
       s.setName("store").setDescription("View packs, odds & guaranteed bundles")
@@ -252,7 +255,7 @@ export function buildFootballShopCommand() {
 
 export function buildFootballAdminCommand() {
   return new SlashCommandBuilder()
-    .setName("fadmin")
+    .setName("fcadmin")
     .setDescription("Football Universe admin controls (Admins only)")
     .addSubcommand((s) =>
       s.setName("spawn_config").setDescription("Configure spawn channel & rate")

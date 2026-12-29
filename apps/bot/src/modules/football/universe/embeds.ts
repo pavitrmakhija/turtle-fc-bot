@@ -62,7 +62,7 @@ export function buildClubProfileEmbed(
       { name: "Season Stars", value: `\`${club.seasonStars}\` ⭐`, inline: true },
       { name: "Wallet", value: `🪙 \`${wallet.coins}\` • 💎 \`${wallet.gems}\` • 🎟️ \`${wallet.rankTokens}\` • 📚 \`${wallet.trainingXp} XP\``, inline: false },
       { name: "Achievements", value: achText, inline: false },
-      { name: "Recent Form", value: recent.length > 0 ? recent.join("  |  ") : "*No matches yet — try `/fmatch cpu`!*", inline: false },
+      { name: "Recent Form", value: recent.length > 0 ? recent.join("  |  ") : "*No matches yet — try `/fcmatch cpu`!*", inline: false },
     )
     .setFooter({ text: `Football Club Universe • Trophies: ${club.trophies.length} • Circuit Wins: ${club.circuitWins}` });
 }

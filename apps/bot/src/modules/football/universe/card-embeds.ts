@@ -36,7 +36,7 @@ export function maskCardDisplayName(name: string): string {
   return `${first}${middle}${last}`;
 }
 
-/** Computes display column width where flag/emoji pairs count as 2 columns. */
+/** Computes display column width matching Discord monospace (flag pairs render ~3 columns wide). */
 export function visualWidth(text: string): number {
   let w = 0;
   const chars = Array.from(text);
@@ -44,7 +44,7 @@ export function visualWidth(text: string): number {
     const ch = chars[i]!;
     const cp = ch.codePointAt(0) ?? 0;
     if (cp >= 0x1f1e6 && cp <= 0x1f1ff) {
-      w += 1;
+      w += 1.5;
       continue;
     }
     if (cp > 0x2b00) {
@@ -53,7 +53,7 @@ export function visualWidth(text: string): number {
     }
     w += 1;
   }
-  return w;
+  return Math.round(w);
 }
 
 function clipVisual(text: string, maxCols: number): string {
@@ -156,7 +156,7 @@ export function buildCardBoxEmbed(
     .setColor(meta.color)
     .setDescription(
       isSpawn
-        ? `${cardBody}\nClick **Claim Player** or run \`/football claim <name>\` to sign this card!`
+        ? `${cardBody}\nClick **Catch Player** or run \`/fc catch <name>\` to catch this card!`
         : `${cardBody}${owned?.reservedReason ? `\n🔒 Reserved: \`${owned.reservedReason}\`` : ""}`,
     );
 

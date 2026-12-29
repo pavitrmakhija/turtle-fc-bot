@@ -155,7 +155,7 @@ export async function attemptClaimSpawn(
   options?: { bypassRateLimit?: boolean; now?: number },
 ): Promise<TxResult<{ spawn: ActiveSpawnData; card: OwnedCardData; template: PlayerTemplateData; coinsEarned: number }>> {
   const club = await repo.getClub(userId);
-  if (!club) return { ok: false, error: "Found a club first with `/football start`!" };
+  if (!club) return { ok: false, error: "Found a club first with `/fc start`!" };
 
   if (!options?.bypassRateLimit && !checkGuessRateLimit(userId, channelId, options?.now)) {
     return { ok: false, error: `Slow down! Wait ${ECONOMY_CONFIG.guessCooldownSec}s between guesses.` };
@@ -197,7 +197,7 @@ export async function claimDailyGuaranteedPlayer(
   now = new Date(),
 ): Promise<TxResult<{ template: PlayerTemplateData; card: OwnedCardData }>> {
   const club = await repo.getClub(userId);
-  if (!club) return { ok: false, error: "Found a club first with `/football start`!" };
+  if (!club) return { ok: false, error: "Found a club first with `/fc start`!" };
 
   const periodKey = now.toISOString().slice(0, 10);
   const claimRes = await repo.claimRewardOnce(

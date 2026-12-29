@@ -19,7 +19,6 @@ import {
 } from "discord.js";
 import type { BotContext } from "../../../../core/types.js";
 import { buildCardBoxEmbed } from "../card-embeds.js";
-import { getOwnedCardViews } from "../club-service.js";
 import { processTimedOutMatch } from "../match-service.js";
 import { ensureFootballUniverseSeeded } from "../prisma-repository.js";
 import { attemptClaimSpawn, buildSpawnHint, createSpawnInChannel, runAutoSpawnTick } from "../spawn-service.js";
@@ -44,10 +43,10 @@ export async function handleUniverseButton(interaction: ButtonInteraction, ctx: 
     const channelId = interaction.customId.slice("fbu:sp:open:".length);
     const active = await repo.getActiveSpawn(channelId);
     if (!active) {
-      await interaction.reply({ content: "⏱️ This footballer has already been claimed or escaped!", ephemeral: true });
+      await interaction.reply({ content: "⏱️ This footballer has already been caught or escaped!", ephemeral: true });
       return true;
     }
-    const modal = new ModalBuilder().setCustomId(`fbu:sp:guess:${channelId}`).setTitle("Claim the Footballer!");
+    const modal = new ModalBuilder().setCustomId(`fbu:sp:guess:${channelId}`).setTitle("Catch the Footballer!");
     const input = new TextInputBuilder().setCustomId("guess").setLabel("Who is this player?").setPlaceholder("e.g. Messi, Pedri, Salah").setStyle(TextInputStyle.Short).setRequired(true);
     modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input));
     await interaction.showModal(modal);
@@ -70,7 +69,7 @@ export async function handleUniverseButton(interaction: ButtonInteraction, ctx: 
   if (interaction.customId.startsWith("fbu:dex:")) {
     const [, , ownerId, mode, rawPage] = interaction.customId.split(":");
     if (interaction.user.id !== ownerId) {
-      await interaction.reply({ content: "Run `/football dex` to browse your own Football Dex!", ephemeral: true });
+      await interaction.reply({ content: "Run `/fc dex` to browse your own Football Dex!", ephemeral: true });
       return true;
     }
     const view = await renderDexView(repo, ownerId, Number.parseInt(rawPage ?? "0", 10) || 0, {
@@ -83,7 +82,7 @@ export async function handleUniverseButton(interaction: ButtonInteraction, ctx: 
   if (interaction.customId.startsWith("fbu:col:")) {
     const [, , ownerId, pos, rawPage] = interaction.customId.split(":");
     if (interaction.user.id !== ownerId) {
-      await interaction.reply({ content: "Run `/football collection` to browse your own cards!", ephemeral: true });
+      await interaction.reply({ content: "Run `/fc collection` to browse your own cards!", ephemeral: true });
       return true;
     }
     const view = await renderCollectionView(repo, ownerId, Number.parseInt(rawPage ?? "0", 10) || 0, pos);
@@ -117,10 +116,8 @@ export async function handleUniverseModal(interaction: ModalSubmitInteraction, c
     await interaction.reply({ content: res.error ?? "❌ Not quite!", ephemeral: true });
     return true;
   }
-  const owned = (await getOwnedCardViews(repo, interaction.user.id)).find((c) => c.id === res.data!.card.id);
   await interaction.reply({
-    content: `🎉 **${interaction.user.username}** claimed **${res.data.template.name}**! (\`+${res.data.coinsEarned} Coins\`)`,
-    embeds: [buildCardBoxEmbed(res.data.template, owned)],
+    content: `🎉 **${interaction.user.username}** caught **${res.data.template.name}**! (\`+${res.data.coinsEarned} Coins\`)`,
   });
   return true;
 }
@@ -156,7 +153,7 @@ export async function handleUniverseSpawnMessage(message: Message, ctx: BotConte
   await message.channel.send(buildSpawnEmbedAndRow(template, cfg.spawnTtlSec, message.channel.id)).catch(() => undefined);
 }
 
-/** Builds aligned card-box spawn embed + Claim/Hint buttons for any channel spawn. */
+/** Builds aligned card-box spawn embed + Catch/Hint buttons for any channel spawn. */
 export function buildSpawnEmbedAndRow(
   template: PlayerTemplateData,
   ttlSec: number,
@@ -165,7 +162,7 @@ export function buildSpawnEmbedAndRow(
 ) {
   const embed = buildCardBoxEmbed(template, undefined, { isSpawn: true, ttlSec, footerLabel });
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId(`fbu:sp:open:${channelId}`).setLabel("Claim Player").setEmoji("⚽").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`fbu:sp:open:${channelId}`).setLabel("Catch Player").setEmoji("⚽").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`fbu:sp:hint:${channelId}`).setLabel("Hint").setEmoji("💡").setStyle(ButtonStyle.Secondary),
   );
   return { embeds: [embed], components: [row] };

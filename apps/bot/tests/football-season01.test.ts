@@ -217,12 +217,13 @@ test("Card box embeds align cleanly for spawns (masked) and inspect (Rank Up / T
   assert.ok((deepJson.description ?? "").includes("PLAYER ATTRIBUTES"));
   assert.ok((deepJson.description ?? "").includes("PLAYER PROFILE"));
 
-  // Autocomplete recommends owned cards & top Season 01 catalog cleanly within Discord limits.
+  // Autocomplete recommends strictly owned cards (zero catalog fallback), and supports inspecting another manager.
   const emptyChoices = await buildPlayerAutocompleteChoices(repo, "u1", "");
-  assert.equal(emptyChoices.length, 25);
-  assert.ok(emptyChoices[0]!.name.startsWith("★ Owned"));
+  assert.ok(emptyChoices.length > 0 && emptyChoices.length <= 25);
+  assert.ok(!emptyChoices[0]!.name.startsWith("★ Owned"));
+  assert.equal(emptyChoices.some((c) => c.value === "2026_utoty_harry_kane"), false);
 
   const tahChoices = await buildPlayerAutocompleteChoices(repo, "u1", "jonathan tah");
   assert.ok(tahChoices.some((c) => c.value === ownedCard.id));
-  assert.ok(tahChoices.some((c) => c.value === tah.id));
+  assert.equal(tahChoices.some((c) => c.value === tah.id), false);
 });

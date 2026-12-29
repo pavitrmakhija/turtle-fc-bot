@@ -121,7 +121,7 @@ export async function handleMatchGroup(
   if (sub === "status") {
     const active = (await repo.listActiveMatches(guildId)).filter((m) => m.homeUserId === userId || m.awayUserId === userId);
     if (active.length === 0) {
-      await respond(interaction, { content: "No active matches right now. Start one with `/fmatch cpu`!", ephemeral: true });
+      await respond(interaction, { content: "No active matches right now. Start one with `/fcmatch cpu`!", ephemeral: true });
       return;
     }
     const first = active[0]!;
@@ -149,7 +149,7 @@ export async function handleCircuitCommand(interaction: ChatInputCommandInteract
   const opp = interaction.options.getUser("opponent");
   const club = await repo.getClub(userId);
   if (!club) {
-    await respond(interaction, { content: "❌ Found a club first with `/football start`!", ephemeral: true });
+    await respond(interaction, { content: "❌ Found a club first with `/fc start`!", ephemeral: true });
     return;
   }
 
@@ -290,12 +290,12 @@ export async function handleMatchOrCircuitButton(interaction: ButtonInteraction,
   if (id.startsWith("fbu:cc:")) {
     const [, , ownerId, runId, action] = id.split(":");
     if (interaction.user.id !== ownerId) {
-      await interaction.reply({ content: "Start your own run with `/football circuit`!", ephemeral: true });
+      await interaction.reply({ content: "Start your own run with `/fc circuit`!", ephemeral: true });
       return true;
     }
     const session = activeCircuits.get(runId!);
     if (!session || session.expiresAt < Date.now()) {
-      await interaction.reply({ content: "⏱️ This Chance Circuit expired. Launch a new one with `/football circuit`!", ephemeral: true });
+      await interaction.reply({ content: "⏱️ This Chance Circuit expired. Launch a new one with `/fc circuit`!", ephemeral: true });
       return true;
     }
     resolveCircuitStep(session.run, action as CircuitAction, session.strikerStats);

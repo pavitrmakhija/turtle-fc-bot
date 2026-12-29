@@ -168,7 +168,7 @@ export async function customizeClub(
   patch: { name?: string | undefined; badge?: string | undefined; abbreviation?: string | undefined },
 ): Promise<TxResult<FootballClubData>> {
   const club = await repo.getClub(userId);
-  if (!club) return { ok: false, error: "Found a club first with `/football start`." };
+  if (!club) return { ok: false, error: "Found a club first with `/fc start`." };
   const next = await repo.updateClub(userId, {
     ...(patch.name ? { name: patch.name.trim().slice(0, 28) } : {}),
     ...(patch.badge ? { badge: patch.badge.trim().slice(0, 8) } : {}),

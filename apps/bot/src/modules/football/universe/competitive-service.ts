@@ -24,7 +24,7 @@ export async function joinMatchmakingQueue(
   mode: FootballMatchMode = "RANKED",
 ): Promise<TxResult<{ matched: boolean; opponentUserId?: string; queueSize: number; offerCpuLabel?: string }>> {
   const club = await repo.getClub(userId);
-  if (!club) return { ok: false, error: "Found a club first with `/football start`." };
+  if (!club) return { ok: false, error: "Found a club first with `/fc start`." };
   const squad = await getActiveSquadEvaluation(repo, userId);
   if (!squad.ok || !squad.data?.isMatchReady) return { ok: false, error: "Complete your starting XI (11 players) before queueing." };
 
@@ -58,7 +58,7 @@ export async function joinMatchmakingQueue(
     data: {
       matched: false,
       queueSize: queue.length + 1,
-      offerCpuLabel: "No human opponent found yet — stay in queue or play a clearly labeled CPU match with `/fmatch cpu`.",
+      offerCpuLabel: "No human opponent found yet — stay in queue or play a clearly labeled CPU match with `/fcmatch cpu`.",
     },
   };
 }

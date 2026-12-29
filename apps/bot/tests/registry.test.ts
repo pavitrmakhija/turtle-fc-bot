@@ -28,11 +28,12 @@ test("buildModuleRegistry exposes core, moderation, music, economy, minigames, a
   assert.ok(names.has("tfc"));
   assert.ok(names.has("help"));
   assert.ok(names.has("ping"));
-  assert.ok(names.has("football"));
-  assert.ok(names.has("fsquad"));
-  assert.ok(names.has("fmatch"));
-  assert.ok(names.has("fshop"));
-  assert.ok(names.has("fadmin"));
+  assert.ok(names.has("fc"));
+  assert.ok(names.has("fcsquad"));
+  assert.ok(names.has("fcmatch"));
+  assert.ok(names.has("fcshop"));
+  assert.ok(names.has("fcadmin"));
+  assert.ok(!names.has("football"));
   assert.ok(!names.has("music"));
 
   for (const modCmd of [

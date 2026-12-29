@@ -49,7 +49,7 @@ export async function openStorePack(
   rng: RngFn = Math.random,
 ): Promise<TxResult<{ pack: PackDefinition; pulled: PlayerTemplateData[]; costPaid: number }>> {
   const club = await repo.getClub(userId);
-  if (!club) return { ok: false, error: "Found a club first with `/football start`." };
+  if (!club) return { ok: false, error: "Found a club first with `/fc start`." };
   const pack = PACK_CATALOG.find((p) => p.id === packId);
   if (!pack) return { ok: false, error: `Unknown pack \`${packId}\`.` };
 
@@ -86,7 +86,7 @@ export async function buyStoreBundle(
   bundleId: string,
 ): Promise<TxResult<{ bundleName: string; granted: Record<string, number>; badgeUnlocked?: string | undefined }>> {
   const club = await repo.getClub(userId);
-  if (!club) return { ok: false, error: "Found a club first with `/football start`." };
+  if (!club) return { ok: false, error: "Found a club first with `/fc start`." };
   const bundle = STORE_BUNDLES.find((b) => b.id === bundleId);
   if (!bundle) return { ok: false, error: `Unknown store item \`${bundleId}\`.` };
 
@@ -110,7 +110,7 @@ export async function claimFootballObjective(
   now = new Date(),
 ): Promise<TxResult<{ label: string; rewards: Partial<Record<FootballResource, number>> }>> {
   const club = await repo.getClub(userId);
-  if (!club) return { ok: false, error: "Found a club first with `/football start`." };
+  if (!club) return { ok: false, error: "Found a club first with `/fc start`." };
 
   const dayKey = now.toISOString().slice(0, 10);
   const weekNum = Math.floor(now.getTime() / (7 * 86_400_000));
@@ -145,7 +145,7 @@ export async function listCardOnMarket(
 /** Buys an active market listing atomically (fee deducted, card & coins transferred together). */
 export async function buyMarketCard(repo: FootballRepository, listingId: string, buyerId: string, now = new Date()) {
   const club = await repo.getClub(buyerId);
-  if (!club) return { ok: false, error: "Found a club first with `/football start`." };
+  if (!club) return { ok: false, error: "Found a club first with `/fc start`." };
   return repo.buyListingAtomic(listingId, buyerId, now);
 }
 
@@ -168,7 +168,7 @@ export async function createDirectTrade(
   now = new Date(),
 ): Promise<TxResult<FootballTradeData>> {
   const [c1, c2] = await Promise.all([repo.getClub(initiatorId), repo.getClub(targetId)]);
-  if (!c1 || !c2) return { ok: false, error: "Both managers must have a Football Club (`/football start`)." };
+  if (!c1 || !c2) return { ok: false, error: "Both managers must have a Football Club (`/fc start`)." };
   return repo.createTradeAtomic(guildId, initiatorId, targetId, new Date(now.getTime() + ECONOMY_CONFIG.tradeTtlMinutes * 60_000));
 }
 

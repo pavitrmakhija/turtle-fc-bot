@@ -326,7 +326,7 @@ export function autoBuildSquadSlots(
 export async function getActiveSquadEvaluation(repo: FootballRepository, userId: string): Promise<TxResult<SquadEvaluation>> {
   const [presets, views] = await Promise.all([repo.listSquadPresets(userId), getOwnedCardViews(repo, userId)]);
   const active = presets.find((p) => p.isActive) ?? presets[0];
-  if (!active) return { ok: false, error: "No squad found. Run `/football start` first!" };
+  if (!active) return { ok: false, error: "No squad found. Run `/fc start` first!" };
   return { ok: true, data: evaluateSquadPreset(active, views) };
 }
 
@@ -341,7 +341,7 @@ export async function updateActiveSquad(
   if (slotNum < 1 || slotNum > 5) return { ok: false, error: "Preset slot must be between 1 and 5." };
 
   const base = presets.find((p) => p.slotNumber === slotNum) ?? presets[0];
-  if (!base) return { ok: false, error: "No squad found. Run `/football start` first!" };
+  if (!base) return { ok: false, error: "No squad found. Run `/fc start` first!" };
 
   const formation = patch.formation ?? base.formation;
   if (!UNIVERSE_FORMATIONS[formation]) return { ok: false, error: `Unknown formation: ${formation}` };

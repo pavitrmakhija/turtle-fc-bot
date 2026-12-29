@@ -61,7 +61,7 @@ export async function renderCollectionView(repo: FootballRepository, userId: str
         .map((c) => `\`${c.id}\` **${c.template.name}** — \`${c.effectiveOvr} ${c.template.primaryPos}\` R${c.rank} T${c.trainingLevel}${c.reservedReason ? ` 🔒${c.reservedReason}` : ""}`)
         .join("\n") || "*No owned cards match.*",
     )
-    .setFooter({ text: `Page ${safePage + 1}/${totalPages} • Inspect via /football player <card_id>` });
+    .setFooter({ text: `Page ${safePage + 1}/${totalPages} • Inspect via /fc info <card_id>` });
   if (totalPages <= 1) return { embed, components: [] as ActionRowBuilder<ButtonBuilder>[] };
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`fbu:col:${userId}:${cleanPos ?? "ALL"}:${safePage - 1}`).setLabel("◀ Prev").setStyle(ButtonStyle.Secondary).setDisabled(safePage <= 0),
@@ -82,11 +82,11 @@ export async function handleClubSubcommand(
       .setTitle("⚽ Football Club Universe — Command Guide")
       .setColor(0x22c55e)
       .setDescription(
-        "**Club & Collect (`/football`):** `start`, `club`, `profile`, `dex`, `collection`, `player`, `claim`, `train`, `rankup`, `circuit`, `rewards`, `events`, `leaderboard`\n" +
-          "**Squad (`/fsquad`):** `view`, `formation`, `optimize`, `edit`, `tactics`, `save`, `roles`\n" +
-          "**Matches (`/fmatch`):** `cpu`, `challenge`, `friendly`, `ranked`, `status`, `tournament`\n" +
-          "**Economy (`/fshop`):** `store`, `pack`, `market`, `sell`, `buy`, `trade`\n" +
-          "**Admin (`/fadmin`):** `spawn_config`, `drop`, `event_toggle`, `pause`, `logs`",
+        "**Club & Collect (`/fc`):** `start`, `club`, `profile`, `dex`, `collection`, `info`, `catch`, `train`, `rankup`, `circuit`, `rewards`, `events`, `leaderboard`\n" +
+          "**Squad (`/fcsquad`):** `view`, `formation`, `optimize`, `edit`, `tactics`, `save`, `roles`\n" +
+          "**Matches (`/fcmatch`):** `cpu`, `challenge`, `friendly`, `ranked`, `status`, `tournament`\n" +
+          "**Economy (`/fcshop`):** `store`, `pack`, `market`, `sell`, `buy`, `trade`\n" +
+          "**Admin (`/fcadmin`):** `spawn_config`, `autospawn`, `drop`, `event_toggle`, `pause`, `logs`",
       )
       .setFooter({ text: "Pure skill & tactics • Earned currency only • Zero card destruction on Breakthrough" });
     await respond(interaction, { embeds: [embed], ephemeral: true });
@@ -106,7 +106,7 @@ export async function handleClubSubcommand(
     await respond(interaction,
       `🎉 Welcome to **Football Club Universe**, **${res.data.club.badge} ${res.data.club.name}**!\n` +
         `Received a balanced starter squad (**${res.data.starterCount} players** — 11 starters + 5 subs), \`1,500 Coins\`, \`100 Gems\`, \`25 Rank Tokens\`, and \`300 Training XP\`.\n` +
-        `Next: run \`/fsquad view\` or \`/fmatch cpu\`!`,
+        `Next: run \`/fcsquad view\` or \`/fcmatch cpu\`!`,
     );
     return;
   }
@@ -129,7 +129,7 @@ export async function handleClubSubcommand(
     const target = interaction.options.getUser("user") ?? interaction.user;
     const club = await repo.getClub(target.id);
     if (!club) {
-      await respond(interaction, { content: target.id === userId ? "❌ Found your club first with `/football start`!" : `❌ **${target.username}** hasn't founded a club yet.`, ephemeral: true });
+      await respond(interaction, { content: target.id === userId ? "❌ Found your club first with `/fc start`!" : `❌ **${target.username}** hasn't founded a club yet.`, ephemeral: true });
       return;
     }
     const [wallet, squad, dex, achievements, matches] = await Promise.all([
@@ -176,30 +176,26 @@ export async function handleClubSubcommand(
     return;
   }
 
-  if (sub === "player") {
+  if (sub === "info") {
     const query = interaction.options.getString("query", true).trim();
+    const targetUser = interaction.options.getUser("user") ?? interaction.user;
     const qLower = query.toLowerCase();
-    const owned = await getOwnedCardViews(repo, userId);
+    const owned = await getOwnedCardViews(repo, targetUser.id);
     const matchOwned =
       owned.find((c) => c.id === query || c.templateId === query || c.template.name.toLowerCase() === qLower) ??
       owned.find((c) => c.template.name.toLowerCase().includes(qLower) || c.template.aliases.some((a) => a.includes(qLower)));
-    const allTemplates = matchOwned ? [] : await repo.listTemplates();
-    const tpl =
-      matchOwned?.template ??
-      allTemplates.find((t) => t.id === query || t.name.toLowerCase() === qLower) ??
-      allTemplates.find((t) => t.name.toLowerCase().includes(qLower) || t.aliases.some((a) => a.includes(qLower)));
-    if (!tpl) {
-      await respond(interaction, { content: `❌ No player found matching \`${query}\`.` });
+    if (!matchOwned) {
+      await respond(interaction, { content: `❌ **${targetUser.username}** does not own a card matching \`${query}\`.` });
       return;
     }
-    const wallet = await repo.getWallet(userId);
-    const embed = buildCardBoxEmbed(tpl, matchOwned);
-    const components = buildPlayerInspectComponents(tpl, matchOwned, wallet, "card");
+    const wallet = await repo.getWallet(targetUser.id);
+    const embed = buildCardBoxEmbed(matchOwned.template, matchOwned);
+    const components = buildPlayerInspectComponents(matchOwned.template, matchOwned, wallet, "card");
     await respond(interaction, { embeds: [embed], components });
     return;
   }
 
-  if (sub === "claim") {
+  if (sub === "catch") {
     const guess = interaction.options.getString("guess");
     if (!guess) {
       const daily = await claimDailyGuaranteedPlayer(repo, userId);
@@ -207,29 +203,18 @@ export async function handleClubSubcommand(
         await respond(interaction, { content: `❌ ${daily.error}`, ephemeral: true });
         return;
       }
-      const ownedViews = await getOwnedCardViews(repo, userId);
-      const ownedView = ownedViews.find((c) => c.id === daily.data!.card.id);
       await respond(interaction, {
-        content: `🎁 **Daily Player Claimed!** (\`+150 Coins\`, \`+100 Training XP\`)`,
-        embeds: [buildCardBoxEmbed(daily.data.template, ownedView)],
+        content: `🎁 **${interaction.user.username}** caught their Daily Player: **${daily.data.template.name}** (\`${daily.data.template.baseOvr} ${daily.data.template.primaryPos}\` • ${daily.data.template.category})! (\`+150 Coins\`, \`+100 Training XP\`)`,
       });
       return;
     }
     const claim = await attemptClaimSpawn(repo, interaction.channelId, userId, guess);
     if (!claim.ok || !claim.data) {
-      await respond(interaction, { content: claim.error ?? "❌ Could not claim spawn.", ephemeral: true });
+      await respond(interaction, { content: claim.error ?? "❌ Could not catch spawn.", ephemeral: true });
       return;
     }
-    const ownedViews = await getOwnedCardViews(repo, userId);
-    const ownedView = ownedViews.find((c) => c.id === claim.data!.card.id);
     await respond(interaction, {
       content: `🎉 **${interaction.user.username}** caught **${claim.data.template.name}**! (\`+${claim.data.coinsEarned} Coins\`)`,
-      embeds: [buildCardBoxEmbed(claim.data.template, ownedView)],
-      components: [
-        new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder().setCustomId(`fbu:sp:done:${claim.data.spawn.id}`).setLabel(`Claimed by ${interaction.user.username}`).setStyle(ButtonStyle.Secondary).setDisabled(true),
-        ),
-      ],
     });
   }
 }

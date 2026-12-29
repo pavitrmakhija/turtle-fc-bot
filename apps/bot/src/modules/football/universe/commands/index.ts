@@ -31,15 +31,15 @@ const EPHEMERAL_MATCH_SUBS = new Set(["status"]);
 const EPHEMERAL_SHOP_SUBS = new Set(["store", "sell", "buy"]);
 
 export const footballUniverseCommand: SlashCommand = {
-  name: "football",
-  description: "Football Club Universe — club, Dex, players, training, Circuit & rankings",
+  name: "fc",
+  description: "Football Club Universe — club, Dex, info, catching, training & rankings",
   moduleId: "football",
   toJSON: buildFootballCoreCommand,
   async execute(interaction, ctx) {
     const sub = interaction.options.getSubcommand(true);
     await deferFast(interaction, EPHEMERAL_FOOTBALL_SUBS.has(sub));
     const repo = await ensureFootballUniverseSeeded(ctx.prisma);
-    if (["start", "help", "club", "profile", "dex", "collection", "player", "claim"].includes(sub)) {
+    if (["start", "help", "club", "profile", "dex", "collection", "info", "catch"].includes(sub)) {
       await handleClubSubcommand(sub, interaction, repo);
       return;
     }
@@ -61,14 +61,14 @@ export const footballUniverseCommand: SlashCommand = {
   },
   async autocomplete(interaction: AutocompleteInteraction, ctx) {
     const sub = interaction.options.getSubcommand(false);
-    if (sub !== "player") return;
+    if (sub !== "info") return;
     const repo = getPrismaFootballRepository(ctx.prisma);
     await handlePlayerAutocomplete(interaction, repo);
   },
 };
 
 export const footballSquadCommand: SlashCommand = {
-  name: "fsquad",
+  name: "fcsquad",
   description: "Football Squad Builder — 11+5 XI, formations, tactics & presets",
   moduleId: "football",
   toJSON: buildFootballSquadCommand,
@@ -81,7 +81,7 @@ export const footballSquadCommand: SlashCommand = {
 };
 
 export const footballMatchCommand: SlashCommand = {
-  name: "fmatch",
+  name: "fcmatch",
   description: "Football Matches — live H2H, CPU clubs, Ranked & Tournaments",
   moduleId: "football",
   toJSON: buildFootballMatchCommand,
@@ -98,7 +98,7 @@ export const footballMatchCommand: SlashCommand = {
 };
 
 export const footballShopCommand: SlashCommand = {
-  name: "fshop",
+  name: "fcshop",
   description: "Football Store, Packs, Player Market & Direct Trading",
   moduleId: "football",
   toJSON: buildFootballShopCommand,
@@ -111,7 +111,7 @@ export const footballShopCommand: SlashCommand = {
 };
 
 export const footballAdminCommand: SlashCommand = {
-  name: "fadmin",
+  name: "fcadmin",
   description: "Football Universe admin controls (Admins only)",
   moduleId: "football",
   toJSON: buildFootballAdminCommand,

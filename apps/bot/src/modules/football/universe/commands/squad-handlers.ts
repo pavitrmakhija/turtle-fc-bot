@@ -38,7 +38,7 @@ export async function handleSquadGroup(
   const userId = interaction.user.id;
   const club = await repo.getClub(userId);
   if (!club) {
-    await respond(interaction,{ content: "❌ Found a club first with `/football start`!", ephemeral: true });
+    await respond(interaction,{ content: "❌ Found a club first with `/fc start`!", ephemeral: true });
     return;
   }
 

@@ -71,7 +71,7 @@ export async function handleCompetitiveSubcommand(
         .setColor(0x22c55e)
         .setDescription(
           list.slice(0, 10).map((t) => `\`${t.id}\` **${t.name}** — ${t.format} • ${t.status} • \`${t.entries.length}/${t.maxParticipants}\``).join("\n") ||
-            "*No tournaments yet. Create one with `/fmatch tournament action:create`!*",
+            "*No tournaments yet. Create one with `/fcmatch tournament action:create`!*",
         )
         .setFooter({ text: "System-funded prizes • Zero wagering or entry betting" });
       await respond(interaction,{ embeds: [embed] });
@@ -105,7 +105,7 @@ export async function handleCompetitiveSubcommand(
         .setTitle(`🏆 ${t.name} (${t.status})`)
         .setColor(0xfacc15)
         .setDescription((lines.join("\n") || `*Entries (${t.entries.length}/${t.maxParticipants}): Waiting to start*`))
-        .setFooter({ text: `Play your pairing with /fmatch tournament action:play tournament_id:${t.id}` });
+        .setFooter({ text: `Play your pairing with /fcmatch tournament action:play tournament_id:${t.id}` });
       await respond(interaction,{ embeds: [embed] });
       return;
     }

@@ -46,8 +46,8 @@ export async function handleEconomySubcommand(
       .setTitle("🏪 Football Store (Earned Resources Only)")
       .setColor(0xfacc15)
       .addFields(
-        { name: "Player Packs (`/fshop pack`)", value: packLines.join("\n").slice(0, 1020), inline: false },
-        { name: "Guaranteed Bundles (`/fshop store buy_item`)", value: bundleLines.join("\n"), inline: false },
+        { name: "Player Packs (`/fcshop pack`)", value: packLines.join("\n").slice(0, 1020), inline: false },
+        { name: "Guaranteed Bundles (`/fcshop store buy_item`)", value: bundleLines.join("\n"), inline: false },
       )
       .setFooter({ text: "No real-money gambling • Exact probabilities disclosed above" });
     await respond(interaction,{ embeds: [embed], ephemeral: true });
@@ -91,7 +91,7 @@ export async function handleEconomySubcommand(
       return;
     }
     await respond(interaction,{
-      content: "Pick a reward using `/football rewards claim:<dex | daily_training | first_match_day | weekly_grind>`!",
+      content: "Pick a reward using `/fc rewards claim:<dex | daily_training | first_match_day | weekly_grind>`!",
       ephemeral: true,
     });
     return;
@@ -125,7 +125,7 @@ export async function handleEconomySubcommand(
       .setTitle("🛒 Player Market (Fixed-Price • 5% Fee)")
       .setColor(0x22c55e)
       .setDescription((lines.join("\n") || "*No active listings match right now.*") + medianLine)
-      .setFooter({ text: "Buy with /fshop buy <listing_id> • List with /fshop sell" });
+      .setFooter({ text: "Buy with /fcshop buy <listing_id> • List with /fcshop sell" });
     await respond(interaction,{ embeds: [embed] });
     return;
   }

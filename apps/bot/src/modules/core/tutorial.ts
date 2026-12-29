@@ -251,12 +251,12 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
     ftbl: new EmbedBuilder()
       .setColor(0x22c55e)
       .setDescription(
-        `## ${emTag(TFC_EMOJIS.football)} Football Club Universe\n\n` +
-          "`/football` — `start`, `club`, `profile`, `dex`, `collection`, `player`, `claim`, `train`, `rankup`, `circuit`, `rewards`, `events`, `leaderboard`\n" +
-          "`/fsquad` — `view`, `formation`, `optimize`, `edit`, `tactics`, `save`\n" +
-          "`/fmatch` — `cpu`, `challenge`, `friendly`, `ranked`, `status`, `tournament`\n" +
-          "`/fshop` — `store`, `pack`, `market`, `sell`, `buy`, `trade`\n" +
-          "`/fadmin` — `spawn_config`, `autospawn`, `drop`, `event_toggle`, `pause`, `logs`",
+        `## ${emTag(TFC_EMOJIS.football)} Football Universe\n\n` +
+          "`/fc` — `start`, `club`, `profile`, `dex`, `collection`, `info`, `catch`, `train`, `rankup`, `circuit`, `rewards`, `events`, `leaderboard`\n" +
+          "`/fcsquad` — `view`, `formation`, `optimize`, `edit`, `tactics`, `save`, `roles`\n" +
+          "`/fcmatch` — `cpu`, `challenge`, `friendly`, `ranked`, `status`, `tournament`\n" +
+          "`/fcshop` — `store`, `pack`, `market`, `sell`, `buy`, `trade`\n" +
+          "`/fcadmin` — `spawn_config`, `autospawn`, `drop`, `event_toggle`, `pause`, `logs`",
       ),
     others: new EmbedBuilder()
       .setColor(0xa855f7)

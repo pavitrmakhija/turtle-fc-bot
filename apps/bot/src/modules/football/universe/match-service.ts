@@ -104,7 +104,7 @@ export function buildCpuSide(cpuKey: string, teamName: string, targetOvr: number
 
 async function buildHumanSide(repo: FootballRepository, userId: string): Promise<TxResult<MatchSideState>> {
   const club = await repo.getClub(userId);
-  if (!club) return { ok: false, error: "Found a club first with `/football start`." };
+  if (!club) return { ok: false, error: "Found a club first with `/fc start`." };
   const evalRes = await getActiveSquadEvaluation(repo, userId);
   if (!evalRes.ok || !evalRes.data) return { ok: false, error: evalRes.error };
   if (!evalRes.data.isMatchReady) return { ok: false, error: `Your starting XI needs 11 players! Missing: ${evalRes.data.missingSlots.join(", ")}` };

@@ -14,7 +14,7 @@ import {
   buildDeepOverviewEmbed,
   buildPlayerInspectComponents,
 } from "../card-embeds.js";
-import { computeEffectiveCard, getTemplateById, getTemplateCatalog } from "../catalog-data.js";
+import { computeEffectiveCard, getTemplateById } from "../catalog-data.js";
 import { getOwnedCardViews } from "../club-service.js";
 import {
   applyAttributeTraining,
@@ -34,25 +34,24 @@ function normalizeSearch(s: string): string {
     .trim();
 }
 
-/** Builds up to 25 `/football player` autocomplete recommendations (owned cards first, then Season 01 catalog). */
+/** Builds up to 25 `/fc info` autocomplete recommendations strictly from a manager's owned cards. */
 export async function buildPlayerAutocompleteChoices(
   repo: FootballRepository,
-  userId: string,
+  targetUserId: string,
   rawQuery: string,
 ): Promise<Array<ApplicationCommandOptionChoiceData<string>>> {
   const q = normalizeSearch(rawQuery);
-  const owned = await getOwnedCardViews(repo, userId);
-  const catalog = getTemplateCatalog();
+  const owned = await getOwnedCardViews(repo, targetUserId);
   const choices: Array<ApplicationCommandOptionChoiceData<string>> = [];
   const usedValues = new Set<string>();
 
-  const matches = (t: PlayerTemplateData, id?: string) => {
+  const matches = (t: PlayerTemplateData, id: string) => {
     if (!q) return true;
     return (
       normalizeSearch(t.name).includes(q) ||
       normalizeSearch(t.club).includes(q) ||
       t.id.toLowerCase().includes(q) ||
-      (id ? id.toLowerCase().includes(q) : false) ||
+      id.toLowerCase().includes(q) ||
       t.aliases.some((a) => normalizeSearch(a).includes(q))
     );
   };
@@ -61,19 +60,8 @@ export async function buildPlayerAutocompleteChoices(
     if (!matches(c.template, c.id)) continue;
     if (usedValues.has(c.id)) continue;
     usedValues.add(c.id);
-    const label = `★ Owned • ${c.effectiveOvr} ${c.template.primaryPos} • ${c.template.name} [${c.template.category}] R${c.rank} T${c.trainingLevel}`;
+    const label = `${c.effectiveOvr} ${c.template.primaryPos} • ${c.template.name} [${c.template.category}] R${c.rank} T${c.trainingLevel}`;
     choices.push({ name: label.slice(0, 100), value: c.id });
-    if (choices.length >= 12 && q.length === 0) break;
-    if (choices.length >= 25) return choices;
-  }
-
-  const sortedCatalog = [...catalog].sort((a, b) => b.baseOvr - a.baseOvr);
-  for (const t of sortedCatalog) {
-    if (!matches(t)) continue;
-    if (usedValues.has(t.id)) continue;
-    usedValues.add(t.id);
-    const label = `${t.baseOvr} ${t.primaryPos} • ${t.name} (${t.club}) [${t.category}]`;
-    choices.push({ name: label.slice(0, 100), value: t.id });
     if (choices.length >= 25) break;
   }
   return choices;
@@ -85,7 +73,9 @@ export async function handlePlayerAutocomplete(
 ): Promise<void> {
   const focused = interaction.options.getFocused(true);
   if (focused.name !== "query") return;
-  const choices = await buildPlayerAutocompleteChoices(repo, interaction.user.id, String(focused.value ?? ""));
+  const optUser = interaction.options.get("user")?.value;
+  const targetUserId = optUser ? String(optUser) : interaction.user.id;
+  const choices = await buildPlayerAutocompleteChoices(repo, targetUserId, String(focused.value ?? ""));
   await interaction.respond(choices).catch(() => undefined);
 }
 
