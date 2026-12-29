@@ -70,7 +70,8 @@ test("/tfc tutorial renders 5-section overview and clickable Moderation command 
   assert.ok(desc.includes("Music"));
   assert.ok(desc.includes("Economy"));
   assert.ok(desc.includes("Football"));
-  assert.ok(desc.includes("Others"));
+  assert.ok(desc.includes("Mini-Games"));
+  assert.ok(!desc.includes("Select a category below"));
   assert.ok(desc.includes("<a:tfc_turtle:"));
   assert.ok(desc.includes("<a:tuc_coin:"));
 

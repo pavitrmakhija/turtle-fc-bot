@@ -157,7 +157,7 @@ function buildSectionRows(ownerId: string, active: SectionKey | "mod" | "econ", 
       .setStyle(active === "ftbl" ? ButtonStyle.Success : ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(`core:tfctut:sec:${ownerId}:others`)
-      .setLabel("Others")
+      .setLabel("Mini-Games")
       .setEmoji(TFC_EMOJIS.others)
       .setStyle(active === "others" ? ButtonStyle.Success : ButtonStyle.Secondary),
   );
@@ -220,25 +220,23 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
       .setDescription(
         `# ${emTag(TFC_EMOJIS.turtle)} Turtle FC | Bot Guide\n` +
           "> **TFC • Command Directory**\n\n" +
-          "Select a category below to explore its commands.\n" +
-          "━━━━━━━━━━━━━━━━━━━━━━━━\n\n" +
           `### ${emTag(TFC_EMOJIS.mod)} Moderation\n` +
-          "Server moderation and member management.\n" +
+          "Moderate your server\n" +
           "> 21 commands · Slash commands & aliases\n\n" +
           `### ${emTag(TFC_EMOJIS.music)} Music\n` +
-          "Voice playback, music search and track lookups.\n\n" +
+          "Play, Queue & Listen Songs together with members in VC\n\n" +
           `### ${emTag(TFC_EMOJIS.econ)} Economy\n` +
           "TUC wallet, quests and economy games.\n" +
           "> 6 games available\n\n" +
           `### ${emTag(TFC_EMOJIS.football)} Football\n` +
-          "Football Club Universe.\n" +
+          "Football Universe\n" +
           "> Player cards · Football Dex · 11+5 squads\n" +
           "> Live H2H · Chance Circuit · Player Market\n\n" +
-          `### ${emTag(TFC_EMOJIS.others)} Others\n` +
-          "Fizbo server integration and quick mini-games.\n" +
-          "> 24 Fizbo server · Mafia · GeoGuessr · Fast Click",
+          `### ${emTag(TFC_EMOJIS.others)} Mini-Games\n` +
+          "Quick Mini Games to enjoy with your friends\n" +
+          "> 24 games like - Mafia · GeoGuessr · GuesstheCountry · Hide&Seek",
       )
-      .setFooter({ text: "Tap a button below • Moderation supports /cmd, -m alias, & @Turtle alias" }),
+      .setFooter({ text: "Tap a button below to find commands related to their particular categories" }),
     music: new EmbedBuilder()
       .setColor(0x38bdf8)
       .setDescription(
@@ -263,7 +261,7 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
     others: new EmbedBuilder()
       .setColor(0xa855f7)
       .setDescription(
-        `## ${emTag(TFC_EMOJIS.others)} Others — Fizbo Mini-Games (24 Games Live!)\n\n` +
+        `## ${emTag(TFC_EMOJIS.others)} Mini-Games (24 Games Live!)\n\n` +
           "`/games` or `-games` — Browse all 13 Server Games + 11 Quick Mini-Games\n" +
           "`/play <game>` · `-play <game>` · `f!<game>` — Start any game\n" +
           "`/vote` · `/event start` · `/stopgame` (`-stop`) — Server polls & events\n\n" +
@@ -284,7 +282,7 @@ export const tfcCommand: SlashCommand = {
       .setName(this.name)
       .setDescription(this.description)
       .addSubcommand((sub) =>
-        sub.setName("tutorial").setDescription("Browse Moderation, Music, Economy, FTBL, and Others"),
+        sub.setName("tutorial").setDescription("Browse Moderation, Music, Economy, Football, and Mini-Games"),
       )
       .toJSON();
   },
