@@ -240,13 +240,16 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
     music: new EmbedBuilder()
       .setColor(0x38bdf8)
       .setDescription(
-        `## ${emTag(TFC_EMOJIS.music)} Music (Jockie-Style • \`t!\` Prefix)\n\n` +
-          "`t!play <song/url>` · `t!search <song>` — Stream in VC\n" +
-          "`t!queue` · `t!np` · `t!skip` · `t!skipto <#>` — Queue controls\n" +
-          "`t!pause` · `t!resume` · `t!volume <0-200>` — Player controls\n" +
-          "`t!loop [track|queue|off]` · `t!shuffle` · `t!24/7` — Modes\n" +
-          "`t!bassboost` · `t!8d` · `t!nightcore` · `t!karaoke` · `t!speed`\n" +
-          "`t!lyrics [song]` · `t!searchlyrics <text>` · `t!leave`",
+        `## ${emTag(TFC_EMOJIS.music)} | MUSIC\n` +
+          "> **Jockie-Style Music System** • Prefix · `t!` | VC Playback\n\n" +
+          "**01 · Playback** — `t!play <song/url>` · `t!search <song>` · `t!np` · `t!leave`\n" +
+          "**02 · Queue** — `t!queue` · `t!skip` · `t!skipto <#>` · `t!shuffle`\n" +
+          "**03 · Controls** — `t!pause` · `t!resume` · `t!volume <0-200>` · `t!speed`\n" +
+          "**04 · Modes** — `t!loop [track|queue|off]` · `t!24/7`\n" +
+          "**05 · Effects** — `t!bassboost` · `t!8d` · `t!nightcore` · `t!karaoke`\n" +
+          "**06 · Lyrics** — `t!lyrics [song]` · `t!searchlyrics <text>`\n" +
+          "━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+          "-# TURTLE FC • Music System",
       ),
     ftbl: new EmbedBuilder()
       .setColor(0x22c55e)
