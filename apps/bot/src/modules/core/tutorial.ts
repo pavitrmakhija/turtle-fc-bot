@@ -8,6 +8,17 @@ import {
 } from "discord.js";
 import type { SlashCommand } from "../../core/types.js";
 
+const TFC_EMOJIS = {
+  turtle: { id: "1587259138491027689", name: "tfc_turtle", animated: true },
+  mod: { id: "1587259146472915127", name: "tfc_mod", animated: true },
+  music: { id: "1587259155616501832", name: "tfc_music", animated: true },
+  econ: { id: "1586319478122221661", name: "tuc_coin", animated: true },
+  football: { id: "1587259168962646118", name: "tfc_football", animated: true },
+  others: { id: "1587259177410101270", name: "tfc_games", animated: true },
+} as const;
+
+const emTag = (e: { id: string; name: string; animated: boolean }) => `<a:${e.name}:${e.id}>`;
+
 type SectionKey = "overview" | "music" | "ftbl" | "others";
 
 const ECON_PAGES = [
@@ -127,27 +138,27 @@ function buildSectionRows(ownerId: string, active: SectionKey | "mod" | "econ", 
     new ButtonBuilder()
       .setCustomId(`core:tfctut:top:${ownerId}:mod`)
       .setLabel("Moderation")
-      .setEmoji("🛡️")
+      .setEmoji(TFC_EMOJIS.mod)
       .setStyle(active === "mod" ? ButtonStyle.Success : ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId(`core:tfctut:sec:${ownerId}:music`)
       .setLabel("Music")
-      .setEmoji("🎵")
+      .setEmoji(TFC_EMOJIS.music)
       .setStyle(active === "music" ? ButtonStyle.Success : ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId(`core:tfctut:top:${ownerId}:econ`)
       .setLabel("Economy")
-      .setEmoji("🪙")
+      .setEmoji(TFC_EMOJIS.econ)
       .setStyle(active === "econ" ? ButtonStyle.Success : ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId(`core:tfctut:sec:${ownerId}:ftbl`)
-      .setLabel("FTBL")
-      .setEmoji("⚽")
+      .setLabel("Football")
+      .setEmoji(TFC_EMOJIS.football)
       .setStyle(active === "ftbl" ? ButtonStyle.Success : ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(`core:tfctut:sec:${ownerId}:others`)
       .setLabel("Others")
-      .setEmoji("🎮")
+      .setEmoji(TFC_EMOJIS.others)
       .setStyle(active === "others" ? ButtonStyle.Success : ButtonStyle.Secondary),
   );
 
@@ -205,22 +216,34 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
 
   const embeds: Record<SectionKey, EmbedBuilder> = {
     overview: new EmbedBuilder()
-      .setTitle("🐢 Turtle FC (TFC) — Bot Guide")
       .setColor(0x22c55e)
       .setDescription(
-        "Pick a section below to jump straight into commands:\n\n" +
-          "🛡️ **Moderation** *(Live)* — 21 commands + `-m` / `@Bot` aliases\n" +
-          "🎵 **Music** *(Live by Shiro)* — Voice playback & lookups\n" +
-          "🪙 **Economy (TUC)** *(Live)* — OwO-style wallet, quests & 6 games\n" +
-          "⚽ **FTBL** *(Live)* — Football Club Universe: cards, Dex, 11+5 squads, live H2H, Chance Circuit & market\n" +
-          "🎮 **Others** *(Live)* — 24 Fizbo server & quick mini-games (`Mafia`, `GeoGuessr`, `Fast Click`)",
+        `# ${emTag(TFC_EMOJIS.turtle)} Turtle FC | Bot Guide\n` +
+          "> **TFC • Command Directory**\n\n" +
+          "Select a category below to explore its commands.\n" +
+          "━━━━━━━━━━━━━━━━━━━━━━━━\n\n" +
+          `### ${emTag(TFC_EMOJIS.mod)} Moderation\n` +
+          "Server moderation and member management.\n" +
+          "> 21 commands · Slash commands & aliases\n\n" +
+          `### ${emTag(TFC_EMOJIS.music)} Music\n` +
+          "Voice playback, music search and track lookups.\n\n" +
+          `### ${emTag(TFC_EMOJIS.econ)} Economy\n` +
+          "TUC wallet, quests and economy games.\n" +
+          "> 6 games available\n\n" +
+          `### ${emTag(TFC_EMOJIS.football)} Football\n` +
+          "Football Club Universe.\n" +
+          "> Player cards · Football Dex · 11+5 squads\n" +
+          "> Live H2H · Chance Circuit · Player Market\n\n" +
+          `### ${emTag(TFC_EMOJIS.others)} Others\n` +
+          "Fizbo server integration and quick mini-games.\n" +
+          "> 24 Fizbo server · Mafia · GeoGuessr · Fast Click",
       )
       .setFooter({ text: "Tap a button below • Moderation supports /cmd, -m alias, & @Turtle alias" }),
     music: new EmbedBuilder()
-      .setTitle("🎵 Music (Jockie-Style • `t!` Prefix)")
       .setColor(0x38bdf8)
       .setDescription(
-        "`t!play <song/url>` · `t!search <song>` — Stream in VC\n" +
+        `## ${emTag(TFC_EMOJIS.music)} Music (Jockie-Style • \`t!\` Prefix)\n\n` +
+          "`t!play <song/url>` · `t!search <song>` — Stream in VC\n" +
           "`t!queue` · `t!np` · `t!skip` · `t!skipto <#>` — Queue controls\n" +
           "`t!pause` · `t!resume` · `t!volume <0-200>` — Player controls\n" +
           "`t!loop [track|queue|off]` · `t!shuffle` · `t!24/7` — Modes\n" +
@@ -228,20 +251,20 @@ export function renderTfcTutorialView(ownerId: string, viewKey: SectionKey | "mo
           "`t!lyrics [song]` · `t!searchlyrics <text>` · `t!leave`",
       ),
     ftbl: new EmbedBuilder()
-      .setTitle("⚽ FTBL — Football Club Universe (Live!)")
       .setColor(0x22c55e)
       .setDescription(
-        "`/football` — `start`, `club`, `profile`, `dex`, `collection`, `player`, `claim`, `train`, `rankup`, `circuit`, `rewards`, `events`, `leaderboard`\n" +
+        `## ${emTag(TFC_EMOJIS.football)} Football Club Universe\n\n` +
+          "`/football` — `start`, `club`, `profile`, `dex`, `collection`, `player`, `claim`, `train`, `rankup`, `circuit`, `rewards`, `events`, `leaderboard`\n" +
           "`/fsquad` — `view`, `formation`, `optimize`, `edit`, `tactics`, `save`\n" +
           "`/fmatch` — `cpu`, `challenge`, `friendly`, `ranked`, `status`, `tournament`\n" +
           "`/fshop` — `store`, `pack`, `market`, `sell`, `buy`, `trade`\n" +
-          "`/fadmin` — `spawn_config`, `drop`, `event_toggle`, `pause`, `logs`",
+          "`/fadmin` — `spawn_config`, `autospawn`, `drop`, `event_toggle`, `pause`, `logs`",
       ),
     others: new EmbedBuilder()
-      .setTitle("🎮 Others — Fizbo Mini-Games (24 Games Live!)")
       .setColor(0xa855f7)
       .setDescription(
-        "`/games` or `-games` — Browse all 13 Server Games + 11 Quick Mini-Games\n" +
+        `## ${emTag(TFC_EMOJIS.others)} Others — Fizbo Mini-Games (24 Games Live!)\n\n` +
+          "`/games` or `-games` — Browse all 13 Server Games + 11 Quick Mini-Games\n" +
           "`/play <game>` · `-play <game>` · `f!<game>` — Start any game\n" +
           "`/vote` · `/event start` · `/stopgame` (`-stop`) — Server polls & events\n\n" +
           "**Server Games:** `Mafia`, `Guess The Country` *(GeoGuessr)*, `Guess The Draw`, `Guess The Word`, `Roulette`, `XO`, `Hot XO`, `Chairs`, `RPS`, `Dice`, `Death Wheel`, `Hide & Seek`, `Replica`\n" +

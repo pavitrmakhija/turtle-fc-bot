@@ -69,8 +69,10 @@ test("/tfc tutorial renders 5-section overview and clickable Moderation command 
   assert.ok(desc.includes("Moderation"));
   assert.ok(desc.includes("Music"));
   assert.ok(desc.includes("Economy"));
-  assert.ok(desc.includes("FTBL"));
+  assert.ok(desc.includes("Football"));
   assert.ok(desc.includes("Others"));
+  assert.ok(desc.includes("<a:tfc_turtle:"));
+  assert.ok(desc.includes("<a:tuc_coin:"));
 
   const modPage0 = renderTfcTutorialView("u1", "mod", 0);
   const modPage1 = renderTfcTutorialView("u1", "mod", 1);
