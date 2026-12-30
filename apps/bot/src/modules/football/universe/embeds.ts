@@ -18,6 +18,7 @@ import type { DexSummary } from "./club-service.js";
 import type { SquadEvaluation } from "./squad-service.js";
 import { ATTACK_CHOICES, DEFENSE_CHOICES, type LiveMatchState } from "./match-engine.js";
 import { CIRCUIT_ACTIONS, type CircuitRunState } from "./circuit-engine.js";
+import { getClubBadge, getCountryFlagEmoji } from "./season01-emojis.js";
 import type {
   AchievementData,
   FootballClubData,
@@ -79,7 +80,7 @@ export function buildUniversePlayerEmbed(tpl: PlayerTemplateData, owned?: OwnedC
     .setTitle(`${meta.emoji} ${tpl.name} — ${ovr} ${tpl.primaryPos}`)
     .setColor(meta.color)
     .setDescription(
-      `**${tpl.club}** • ${tpl.league} • ${tpl.nationality}\n` +
+      `${getClubBadge(tpl.club)} • ${tpl.league} • ${getCountryFlagEmoji(tpl.nationality)}\n` +
         `Version: \`${tpl.cardVersion.replaceAll("_", " ")}\` • Rarity: **${meta.label}**\n` +
         `PlayStyles: *${tpl.playstyles.join(", ") || "None"}*`,
     )

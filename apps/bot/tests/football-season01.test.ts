@@ -183,12 +183,19 @@ test("Card box embeds align cleanly for spawns (masked) and inspect (Rank Up / T
   const tah = catalog.find((t) => t.id === "2026_silver_jonathan_tah")!;
   assert.equal(tah.club, "Bayern Munich");
   assert.equal(tah.nationality, "Germany");
-  assert.equal(maskCardDisplayName(tah.name), "J------- --H");
+  assert.equal(maskCardDisplayName(tah.name), "J------- T--");
+  assert.equal(maskCardDisplayName("Kenan Yıldız"), "K---- Y-----");
 
-  const spawnEmbed = buildCardBoxEmbed(tah, undefined, { isSpawn: true, ttlSec: 300 }).toJSON();
+  const spawnEmbed = buildCardBoxEmbed(tah, undefined, { isSpawn: true, ttlSec: 300, footerLabel: "Auto-Spawn (every 15m)" }).toJSON();
+  assert.equal(spawnEmbed.title, "⚽ A Footballer Has Appeared!");
+  assert.equal(spawnEmbed.footer, undefined);
   assert.equal(spawnEmbed.image?.url, getPlayerSpawnGifUrl("jonathan_tah"));
   assert.ok(!(spawnEmbed.description ?? "").includes("╭"));
-  assert.ok((spawnEmbed.description ?? "").includes("J------- --H"));
+  assert.ok((spawnEmbed.description ?? "").includes("J------- T--"));
+  assert.ok((spawnEmbed.description ?? "").includes("<:cl_"));
+  assert.ok((spawnEmbed.description ?? "").includes("<:fl_"));
+  assert.ok(!(spawnEmbed.description ?? "").includes("Bayern Munich"));
+  assert.ok(!(spawnEmbed.description ?? "").includes("Germany"));
   assert.ok(!(spawnEmbed.description ?? "").includes("JONATHAN TAH"));
 
   // Validate all 180 GIFs map to valid Season 01 player_ids and missing GIFs fall back to card box.
@@ -232,7 +239,10 @@ test("Card box embeds align cleanly for spawns (masked) and inspect (Rank Up / T
   const deepJson = buildDeepOverviewEmbed(tah, view).toJSON();
   assert.ok((deepJson.description ?? "").includes("### ⚪ 67 OVR | CB"));
   assert.ok((deepJson.description ?? "").includes("# JONATHAN TAH"));
-  assert.ok((deepJson.description ?? "").includes("Bayern Munich"));
+  assert.ok((deepJson.description ?? "").includes("<:cl_"));
+  assert.ok((deepJson.description ?? "").includes("<:fl_"));
+  assert.ok(!(deepJson.description ?? "").includes("Bayern Munich"));
+  assert.ok(!(deepJson.description ?? "").includes("Germany"));
   assert.ok((deepJson.description ?? "").includes("PLAYER ATTRIBUTES"));
   assert.ok((deepJson.description ?? "").includes("PLAYER PROFILE"));
 

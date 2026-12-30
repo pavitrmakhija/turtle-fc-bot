@@ -205,7 +205,7 @@ export async function handleAdminGroup(
     }
 
     const { template } = await createSpawnInChannel(repo, guildId, targetChannelId, "STANDARD");
-    const payload = await buildSpawnPayloadAsync(template, updated.spawnTtlSec, targetChannelId, `Auto-Spawn (every ${updated.autoSpawnIntervalMin}m)`);
+    const payload = await buildSpawnPayloadAsync(template, updated.spawnTtlSec, targetChannelId);
     const fetched = await interaction.client.channels.fetch(targetChannelId).catch(() => null);
     if (fetched && "send" in fetched && typeof fetched.send === "function") {
       await fetched.send(payload).catch(() => undefined);

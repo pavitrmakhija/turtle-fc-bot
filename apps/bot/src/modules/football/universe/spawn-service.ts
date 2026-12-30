@@ -7,6 +7,7 @@ import { ECONOMY_CONFIG, SPAWN_CATEGORY_TABLES, SPAWN_RARITY_TABLES } from "./ba
 import { normalizeText } from "../catalog.js";
 import type { FootballRepository, TxResult } from "./repository.js";
 import { pickOne, pickWeighted, type RngFn } from "./rng.js";
+import { getClubBadge, getCountryFlagEmoji } from "./season01-emojis.js";
 import type {
   ActiveSpawnData,
   FootballRarity,
@@ -35,17 +36,25 @@ export function matchesTemplateGuess(guess: string, template: Pick<PlayerTemplat
 
 /** Builds progressively clearer hints for an active spawn. */
 export function buildSpawnHint(template: PlayerTemplateData, hintLevel = 0): string {
-  const tokens = template.name.split(" ");
-  const masked = tokens
+  const masked = template.name
+    .trim()
+    .toUpperCase()
+    .split(/\s+/)
+    .filter(Boolean)
     .map((word) => {
-      if (word.length <= 2) return word;
-      if (hintLevel >= 2) return word.slice(0, 2) + "_".repeat(word.length - 2);
-      return word[0] + "_".repeat(Math.max(1, word.length - 2)) + (hintLevel >= 1 ? word[word.length - 1] : "");
+      const chars = Array.from(word);
+      if (chars.length <= 1) return chars[0] ?? "?";
+      const reveal = hintLevel >= 2 ? Math.min(2, chars.length) : 1;
+      return `${chars.slice(0, reveal).join("")}${"-".repeat(Math.max(0, chars.length - reveal))}`;
     })
     .join(" ");
-  const extras = [`Pos: ${template.primaryPos}`, `Category: ${template.category}`, `Nation: ${template.nationality}`, `League: ${template.league}`, `Rarity: ${template.rarity}`];
-  if (hintLevel >= 1) extras.push(`Club: ${template.club}`);
-  return `${extras.join(" • ")}\nHint: \`${masked}\``;
+  const extras = [
+    `Position: \`${template.primaryPos}\``,
+    `Country: ${getCountryFlagEmoji(template.nationality)}`,
+    `League: ${template.league}`,
+  ];
+  if (hintLevel >= 1) extras.push(`Club: ${getClubBadge(template.club)}`);
+  return `${extras.join(" • ")}\n**Name Hint:** \`${masked}\``;
 }
 
 /** Rolls a player template using the configured weighted spawn table. */

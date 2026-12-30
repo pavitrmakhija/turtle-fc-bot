@@ -11,6 +11,7 @@ import {
   StringSelectMenuBuilder,
 } from "discord.js";
 import { RANK_STAGES, RARITY_META } from "./balance.js";
+import { getClubBadge, getCountryFlagEmoji } from "./season01-emojis.js";
 import { getPlayerSpawnGifUrl } from "./season01-gifs.js";
 import { formatFullPosition, getNationFlag } from "./season01-meta.js";
 import type { FootballWalletData, OwnedCardView, PlayerTemplateData } from "./types.js";
@@ -27,14 +28,19 @@ const CATEGORY_EMOJI: Record<string, string> = {
   STANDARD: "⚪",
 };
 
-/** Masks player name into first + hyphens (preserving spaces) + last letter, e.g. `J------- --H`. */
+/** Masks each word into its first letter followed by hyphens, e.g. `Kenan Yıldız` -> `K---- Y----`. */
 export function maskCardDisplayName(name: string): string {
-  const clean = name.trim().toUpperCase();
-  if (clean.length <= 2) return `${clean[0] ?? "?"}-`;
-  const first = clean[0]!;
-  const last = clean[clean.length - 1]!;
-  const middle = clean.slice(1, -1).replace(/[^\s]/g, "-");
-  return `${first}${middle}${last}`;
+  return name
+    .trim()
+    .toUpperCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => {
+      const chars = Array.from(word);
+      if (chars.length <= 1) return chars[0] ?? "?";
+      return `${chars[0]}${"-".repeat(chars.length - 1)}`;
+    })
+    .join(" ");
 }
 
 /** Computes display column width matching Discord monospace (flag pairs render ~3 columns wide). */
@@ -153,22 +159,22 @@ export function buildCardBoxEmbed(
   const isSpawn = Boolean(options?.isSpawn);
   const spawnGifUrl = isSpawn ? getPlayerSpawnGifUrl(tpl.playerId) : null;
 
+  const clubIcon = getClubBadge(tpl.club);
+  const flagIcon = getCountryFlagEmoji(tpl.nationality);
+
   if (isSpawn && spawnGifUrl) {
-    const flag = getNationFlag(tpl.nationality);
-    const catLabel = tpl.category.replaceAll("_", " ");
-    const footerParts = [options?.footerLabel, options?.ttlSec ? `Expires in ${options.ttlSec}s` : null].filter(Boolean);
-    const embed = new EmbedBuilder()
-      .setTitle(`⚽ A Footballer Has Appeared! • ${catLabel}`)
+    return new EmbedBuilder()
+      .setTitle("⚽ A Footballer Has Appeared!")
       .setColor(meta.color)
       .setDescription(
         `Guess this footballer from the clip!\n\n` +
-          `**Position:** \`${tpl.primaryPos}\` • **Club:** ${tpl.club} • ${flag} ${tpl.nationality}\n` +
-          `**Name Hint:** \`${maskCardDisplayName(tpl.name)}\`\n\n` +
+          `• **Position:** \`${tpl.primaryPos}\`\n` +
+          `• **Club:** ${clubIcon}\n` +
+          `• **Country:** ${flagIcon}\n` +
+          `• **Name Hint:** \`${maskCardDisplayName(tpl.name)}\`\n\n` +
           `Click **Catch Player** or run \`/fc catch <name>\` to catch this card!`,
       )
       .setImage(spawnGifUrl);
-    if (footerParts.length > 0) embed.setFooter({ text: footerParts.join(" • ") });
-    return embed;
   }
 
   const cardBody = renderAlignedCardBox(tpl, owned, { maskName: isSpawn });
@@ -177,14 +183,12 @@ export function buildCardBoxEmbed(
     .setColor(meta.color)
     .setDescription(
       isSpawn
-        ? `${cardBody}\nClick **Catch Player** or run \`/fc catch <name>\` to catch this card!`
-        : `${cardBody}${owned?.reservedReason ? `\n🔒 Reserved: \`${owned.reservedReason}\`` : ""}`,
+        ? `${clubIcon} ${flagIcon}\n${cardBody}\nClick **Catch Player** or run \`/fc catch <name>\` to catch this card!`
+        : `${clubIcon} ${flagIcon}\n${cardBody}${owned?.reservedReason ? `\n🔒 Reserved: \`${owned.reservedReason}\`` : ""}`,
     );
 
   if (isSpawn) {
     embed.setTitle("⚽ A Footballer Has Appeared!");
-    const footerParts = [options?.footerLabel, options?.ttlSec ? `Expires in ${options.ttlSec}s` : null].filter(Boolean);
-    if (footerParts.length > 0) embed.setFooter({ text: footerParts.join(" • ") });
   } else if (owned) {
     const rankInfo = RANK_STAGES[owned.rank] ?? RANK_STAGES[0]!;
     embed.setFooter({ text: `Card ID: ${owned.id} • Rank: ${rankInfo.name} (${owned.rank}/5) • Train Lv.${owned.trainingLevel}` });
@@ -200,7 +204,8 @@ export function buildDeepOverviewEmbed(tpl: PlayerTemplateData, owned?: OwnedCar
   const catEmoji = CATEGORY_EMOJI[tpl.category] ?? meta.emoji;
   const stats = owned?.effectiveStats ?? tpl;
   const ovr = owned?.effectiveOvr ?? tpl.baseOvr;
-  const flag = getNationFlag(tpl.nationality);
+  const clubIcon = getClubBadge(tpl.club);
+  const flagIcon = getCountryFlagEmoji(tpl.nationality);
   const isGk = tpl.primaryPos === "GK";
 
   const attrRows = isGk
@@ -225,8 +230,8 @@ export function buildDeepOverviewEmbed(tpl: PlayerTemplateData, owned?: OwnedCar
   const desc = [
     `### ${catEmoji} ${ovr} OVR | ${tpl.primaryPos}`,
     `# ${tpl.name.toUpperCase()}`,
-    `> **${tpl.club}** • ${tpl.league}`,
-    `> ${flag} ${tpl.nationality}`,
+    `> ${clubIcon} • ${tpl.league}`,
+    `> ${flagIcon}`,
     "",
     `\`${tpl.category}\` · \`${tpl.cardVersion}\` · \`${tpl.rarity}\``,
     divider,

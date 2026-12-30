@@ -213,7 +213,7 @@ export function startFootballSweeper(ctx: BotContext): NodeJS.Timeout {
         const ch = await ctx.client.channels.fetch(cfg.autoSpawnChannelId).catch(() => null);
         if (!ch || !("send" in ch) || typeof ch.send !== "function") return;
         const ttlSec = Math.max(30, Math.round((spawn.expiresAt.getTime() - Date.now()) / 1000));
-        const payload = await buildSpawnPayloadAsync(template, ttlSec, cfg.autoSpawnChannelId, `Auto-Spawn (${cfg.autoSpawnIntervalMin}m)`);
+        const payload = await buildSpawnPayloadAsync(template, ttlSec, cfg.autoSpawnChannelId);
         await ch.send(payload).catch(() => undefined);
       });
     } catch (err) {
