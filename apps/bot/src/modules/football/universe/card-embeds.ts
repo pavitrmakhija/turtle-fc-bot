@@ -11,6 +11,7 @@ import {
   StringSelectMenuBuilder,
 } from "discord.js";
 import { RANK_STAGES, RARITY_META } from "./balance.js";
+import { getPlayerSpawnGifUrl } from "./season01-gifs.js";
 import { formatFullPosition, getNationFlag } from "./season01-meta.js";
 import type { FootballWalletData, OwnedCardView, PlayerTemplateData } from "./types.js";
 
@@ -142,7 +143,7 @@ export function renderAlignedCardBox(
   return `Training Lvl - ${trainLv} , Ranked up - ${rankLv}\n\`\`\`\n${boxLines.join("\n")}\n\`\`\``;
 }
 
-/** Builds an aligned card-box embed for spawns (masked name) or `/football player` inspect. */
+/** Builds spawn embed (animated player GIF when available, falling back to card box) or `/fc info` inspect card. */
 export function buildCardBoxEmbed(
   tpl: PlayerTemplateData,
   owned?: OwnedCardView,
@@ -150,6 +151,26 @@ export function buildCardBoxEmbed(
 ): EmbedBuilder {
   const meta = RARITY_META[tpl.rarity];
   const isSpawn = Boolean(options?.isSpawn);
+  const spawnGifUrl = isSpawn ? getPlayerSpawnGifUrl(tpl.playerId) : null;
+
+  if (isSpawn && spawnGifUrl) {
+    const flag = getNationFlag(tpl.nationality);
+    const catLabel = tpl.category.replaceAll("_", " ");
+    const footerParts = [options?.footerLabel, options?.ttlSec ? `Expires in ${options.ttlSec}s` : null].filter(Boolean);
+    const embed = new EmbedBuilder()
+      .setTitle(`⚽ A Footballer Has Appeared! • ${catLabel}`)
+      .setColor(meta.color)
+      .setDescription(
+        `Guess this footballer from the clip!\n\n` +
+          `**Position:** \`${tpl.primaryPos}\` • **Club:** ${tpl.club} • ${flag} ${tpl.nationality}\n` +
+          `**Name Hint:** \`${maskCardDisplayName(tpl.name)}\`\n\n` +
+          `Click **Catch Player** or run \`/fc catch <name>\` to catch this card!`,
+      )
+      .setImage(spawnGifUrl);
+    if (footerParts.length > 0) embed.setFooter({ text: footerParts.join(" • ") });
+    return embed;
+  }
+
   const cardBody = renderAlignedCardBox(tpl, owned, { maskName: isSpawn });
 
   const embed = new EmbedBuilder()

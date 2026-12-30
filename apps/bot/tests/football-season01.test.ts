@@ -22,6 +22,10 @@ import {
   EXPECTED_SEASON_01_TOTAL,
   validateSeason01Catalog,
 } from "../src/modules/football/universe/season01-catalog.js";
+import {
+  getPlayerSpawnGifUrl,
+  SEASON_01_PLAYER_GIFS,
+} from "../src/modules/football/universe/season01-gifs.js";
 import { rollTemplateForSpawn, runAutoSpawnTick } from "../src/modules/football/universe/spawn-service.js";
 import { autoBuildSquadSlots, validateSquadAssignments } from "../src/modules/football/universe/squad-service.js";
 
@@ -182,9 +186,22 @@ test("Card box embeds align cleanly for spawns (masked) and inspect (Rank Up / T
   assert.equal(maskCardDisplayName(tah.name), "J------- --H");
 
   const spawnEmbed = buildCardBoxEmbed(tah, undefined, { isSpawn: true, ttlSec: 300 }).toJSON();
-  assert.ok((spawnEmbed.description ?? "").includes("Training Lvl - 0 , Ranked up - 0"));
+  assert.equal(spawnEmbed.image?.url, getPlayerSpawnGifUrl("jonathan_tah"));
+  assert.ok(!(spawnEmbed.description ?? "").includes("╭"));
   assert.ok((spawnEmbed.description ?? "").includes("J------- --H"));
   assert.ok(!(spawnEmbed.description ?? "").includes("JONATHAN TAH"));
+
+  // Validate all 180 GIFs map to valid Season 01 player_ids and missing GIFs fall back to card box.
+  const distinctPlayerIds = new Set(catalog.map((t) => t.playerId!));
+  const gifKeys = Object.keys(SEASON_01_PLAYER_GIFS);
+  assert.equal(gifKeys.length, 180);
+  for (const k of gifKeys) {
+    assert.ok(distinctPlayerIds.has(k), `Unknown player_id in GIF map: ${k}`);
+    assert.ok(SEASON_01_PLAYER_GIFS[k]!.startsWith("https://") && SEASON_01_PLAYER_GIFS[k]!.endsWith(".gif"));
+  }
+  const baresi = catalog.find((t) => t.id === "2026_icon_franco_baresi")!;
+  const baresiFallback = buildCardBoxEmbed(baresi, undefined, { isSpawn: true, ttlSec: 300 }).toJSON();
+  assert.ok((baresiFallback.description ?? "").includes("╭"));
 
   // Check every line inside the code block has equal column width (32 = │ + 30 + │).
   for (const tpl of [tah, catalog.find((t) => t.id === "2026_utoty_unai_simon")!]) {
