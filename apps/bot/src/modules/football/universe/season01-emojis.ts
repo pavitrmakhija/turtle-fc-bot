@@ -85,6 +85,7 @@ export const COUNTRY_EMOJIS: Record<string, string> = {
   "Portugal": "<:fl_portugal:1587930859787526200>",
   "Scotland": "<:fl_scotland:1587930863004426301>",
   "Serbia": "<:fl_serbia:1587930865973858356>",
+  "Slovakia": "<:nat_slovakia:1587956054757613686>",
   "South Korea": "<:fl_south_korea:1587930869262454916>",
   "Spain": "<:fl_spain:1587930872881872996>",
   "Sweden": "<:fl_sweden:1587930876019343562>",

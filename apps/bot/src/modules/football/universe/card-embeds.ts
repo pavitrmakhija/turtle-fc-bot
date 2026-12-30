@@ -13,7 +13,7 @@ import {
 import { RANK_STAGES, RARITY_META } from "./balance.js";
 import { getClubBadge, getCountryFlagEmoji } from "./season01-emojis.js";
 import { getPlayerSpawnGifUrl } from "./season01-gifs.js";
-import { formatFullPosition, getNationFlag } from "./season01-meta.js";
+import { formatFullPosition } from "./season01-meta.js";
 import type { FootballWalletData, OwnedCardView, PlayerTemplateData } from "./types.js";
 
 const BOX_INNER = 30;
@@ -87,11 +87,6 @@ function boxCenter(text: string): string {
   return `│${" ".repeat(left)}${clipped}${" ".repeat(right)}│`;
 }
 
-function boxLeftRight(leftText: string, rightText: string): string {
-  const gap = Math.max(1, BOX_INNER - visualWidth(leftText) - visualWidth(rightText));
-  return boxRow(`${leftText}${" ".repeat(gap)}${rightText}`);
-}
-
 function statPair(v1: number | null, l1: string, v2: number | null, l2: string): string {
   const left = `${String(v1 ?? 0).padStart(2, " ")} ${l1.padEnd(3, " ")}`;
   const right = `${String(v2 ?? 0).padStart(2, " ")} ${l2.padEnd(3, " ")}`;
@@ -114,7 +109,6 @@ export function renderAlignedCardBox(
   const ovr = owned?.effectiveOvr ?? tpl.baseOvr;
   const trainLv = owned?.trainingLevel ?? 0;
   const rankLv = owned?.rank ?? 0;
-  const flag = getNationFlag(tpl.nationality);
   const displayName = options?.maskName ? maskCardDisplayName(tpl.name) : tpl.name.toUpperCase();
   const isGk = tpl.primaryPos === "GK";
 
@@ -132,14 +126,13 @@ export function renderAlignedCardBox(
 
   const boxLines = [
     `╭${"─".repeat(BOX_INNER)}╮`,
-    boxLeftRight(`  ${String(ovr).padStart(2, " ")}`, `${flag}  `),
+    boxRow(`  ${String(ovr).padStart(2, " ")}`),
     boxRow(`  ${tpl.primaryPos}`),
     boxRow(""),
     boxCenter("PLAYER PORTRAIT"),
     boxRow(""),
     boxRow(""),
     boxCenter(displayName),
-    boxCenter(tpl.club),
     boxRow(`  ${"─".repeat(BOX_INNER - 4)}  `),
     ...statLines,
     boxCenter(tpl.category.replaceAll("_", " ")),

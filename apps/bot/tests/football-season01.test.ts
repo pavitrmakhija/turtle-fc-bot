@@ -22,6 +22,7 @@ import {
   EXPECTED_SEASON_01_TOTAL,
   validateSeason01Catalog,
 } from "../src/modules/football/universe/season01-catalog.js";
+import { getClubBadge, getCountryFlagEmoji } from "../src/modules/football/universe/season01-emojis.js";
 import {
   getPlayerSpawnGifUrl,
   SEASON_01_PLAYER_GIFS,
@@ -211,6 +212,9 @@ test("Card box embeds align cleanly for spawns (masked) and inspect (Rank Up / T
   const baresi = catalog.find((t) => t.id === "2026_icon_franco_baresi")!;
   const baresiFallback = buildCardBoxEmbed(baresi, undefined, { isSpawn: true, ttlSec: 300 }).toJSON();
   assert.ok((baresiFallback.description ?? "").includes("╭"));
+  assert.ok((baresiFallback.description ?? "").includes("<:cl_"));
+  assert.ok((baresiFallback.description ?? "").includes("<:fl_"));
+  assert.ok(!(baresiFallback.description ?? "").includes("Icons"));
 
   // Check every line inside the code block has equal column width (32 = │ + 30 + │).
   for (const tpl of [tah, catalog.find((t) => t.id === "2026_utoty_unai_simon")!]) {
@@ -235,6 +239,18 @@ test("Card box embeds align cleanly for spawns (masked) and inspect (Rank Up / T
   const emptyWallet = { ...fullWallet, rankTokens: 0, trainingXp: 0 };
   const rowsEmpty = buildPlayerInspectComponents(tah, view, emptyWallet, "card");
   assert.equal(rowsEmpty[0]!.components.length, 1); // Deep Overview only
+
+  // Verify every template club & nationality resolves to a custom Discord PNG emoji (zero text/unicode fallbacks).
+  for (const tpl of catalog) {
+    assert.ok(getClubBadge(tpl.club).startsWith("<:"), `Missing club emoji for ${tpl.club}`);
+    assert.ok(getCountryFlagEmoji(tpl.nationality).startsWith("<:"), `Missing country emoji for ${tpl.nationality}`);
+  }
+
+  // Owned Card View (/fc info) uses custom club/flag logos above the box and omits club text/unicode flag inside.
+  const inspectCardJson = buildCardBoxEmbed(tah, view).toJSON();
+  assert.ok((inspectCardJson.description ?? "").includes(getClubBadge("Bayern Munich")));
+  assert.ok((inspectCardJson.description ?? "").includes(getCountryFlagEmoji("Germany")));
+  assert.ok(!(inspectCardJson.description ?? "").includes("Bayern Munich"));
 
   const deepJson = buildDeepOverviewEmbed(tah, view).toJSON();
   assert.ok((deepJson.description ?? "").includes("### ⚪ 67 OVR | CB"));
