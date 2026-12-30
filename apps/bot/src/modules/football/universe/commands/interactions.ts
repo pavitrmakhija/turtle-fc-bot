@@ -6,6 +6,7 @@
 
 import {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
@@ -21,6 +22,7 @@ import type { BotContext } from "../../../../core/types.js";
 import { buildCardBoxEmbed } from "../card-embeds.js";
 import { processTimedOutMatch } from "../match-service.js";
 import { ensureFootballUniverseSeeded } from "../prisma-repository.js";
+import { getPlayerSpawnGifUrl } from "../season01-gifs.js";
 import { attemptClaimSpawn, buildSpawnHint, createSpawnInChannel, runAutoSpawnTick } from "../spawn-service.js";
 import type { PlayerTemplateData, SpawnConfigData } from "../types.js";
 import { renderCollectionView, renderDexView } from "./club-handlers.js";
@@ -150,10 +152,11 @@ export async function handleUniverseSpawnMessage(message: Message, ctx: BotConte
 
   repo ??= await ensureFootballUniverseSeeded(ctx.prisma);
   const { template } = await createSpawnInChannel(repo, guildId, message.channel.id, "STANDARD");
-  await message.channel.send(buildSpawnEmbedAndRow(template, cfg.spawnTtlSec, message.channel.id)).catch(() => undefined);
+  const payload = await buildSpawnPayloadAsync(template, cfg.spawnTtlSec, message.channel.id);
+  await message.channel.send(payload).catch(() => undefined);
 }
 
-/** Builds aligned card-box spawn embed + Catch/Hint buttons for any channel spawn. */
+/** Builds aligned spawn embed + Catch/Hint buttons synchronously (unit tests & fallback). */
 export function buildSpawnEmbedAndRow(
   template: PlayerTemplateData,
   ttlSec: number,
@@ -166,6 +169,32 @@ export function buildSpawnEmbedAndRow(
     new ButtonBuilder().setCustomId(`fbu:sp:hint:${channelId}`).setLabel("Hint").setEmoji("💡").setStyle(ButtonStyle.Secondary),
   );
   return { embeds: [embed], components: [row] };
+}
+
+/** Downloads and attaches the player's GIF inside the embed (`attachment://spawn.gif`) for reliable playback in Discord. */
+export async function buildSpawnPayloadAsync(
+  template: PlayerTemplateData,
+  ttlSec: number,
+  channelId: string,
+  footerLabel?: string,
+) {
+  const base = buildSpawnEmbedAndRow(template, ttlSec, channelId, footerLabel);
+  const gifUrl = getPlayerSpawnGifUrl(template.playerId);
+  if (!gifUrl) return base;
+
+  try {
+    const res = await fetch(gifUrl, { signal: AbortSignal.timeout(3000) });
+    if (res.ok) {
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.byteLength > 0 && buf.byteLength <= 7.8 * 1024 * 1024) {
+        base.embeds[0]!.setImage("attachment://spawn.gif");
+        return { ...base, files: [new AttachmentBuilder(buf, { name: "spawn.gif" })] };
+      }
+    }
+  } catch {
+    // Fall back cleanly to canonical media.tenor.com / media.giphy.com URL already on base embed
+  }
+  return base;
 }
 
 /** Background sweeper for expired market listings, trades, timed-out turns, and scheduled auto-spawns. */
@@ -184,7 +213,8 @@ export function startFootballSweeper(ctx: BotContext): NodeJS.Timeout {
         const ch = await ctx.client.channels.fetch(cfg.autoSpawnChannelId).catch(() => null);
         if (!ch || !("send" in ch) || typeof ch.send !== "function") return;
         const ttlSec = Math.max(30, Math.round((spawn.expiresAt.getTime() - Date.now()) / 1000));
-        await ch.send(buildSpawnEmbedAndRow(template, ttlSec, cfg.autoSpawnChannelId, `Auto-Spawn (${cfg.autoSpawnIntervalMin}m)`)).catch(() => undefined);
+        const payload = await buildSpawnPayloadAsync(template, ttlSec, cfg.autoSpawnChannelId, `Auto-Spawn (${cfg.autoSpawnIntervalMin}m)`);
+        await ch.send(payload).catch(() => undefined);
       });
     } catch (err) {
       console.error("[football:sweeper]", err);

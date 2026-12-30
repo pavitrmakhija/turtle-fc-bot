@@ -23,7 +23,7 @@ import { createFootballMatch } from "../match-service.js";
 import type { FootballRepository } from "../repository.js";
 import { buildSpawnHint, createSpawnInChannel } from "../spawn-service.js";
 import type { FootballTournamentFormat } from "../types.js";
-import { buildSpawnEmbedAndRow, invalidateSpawnCache } from "./interactions.js";
+import { buildSpawnPayloadAsync, invalidateSpawnCache } from "./interactions.js";
 import { respond } from "./reply.js";
 
 export async function handleCompetitiveSubcommand(
@@ -205,7 +205,7 @@ export async function handleAdminGroup(
     }
 
     const { template } = await createSpawnInChannel(repo, guildId, targetChannelId, "STANDARD");
-    const payload = buildSpawnEmbedAndRow(template, updated.spawnTtlSec, targetChannelId, `Auto-Spawn (every ${updated.autoSpawnIntervalMin}m)`);
+    const payload = await buildSpawnPayloadAsync(template, updated.spawnTtlSec, targetChannelId, `Auto-Spawn (every ${updated.autoSpawnIntervalMin}m)`);
     const fetched = await interaction.client.channels.fetch(targetChannelId).catch(() => null);
     if (fetched && "send" in fetched && typeof fetched.send === "function") {
       await fetched.send(payload).catch(() => undefined);
@@ -223,7 +223,7 @@ export async function handleAdminGroup(
     const kind = isValidSpawnKind(rawKind) ? rawKind : "STANDARD";
     const { spawn, template } = await createSpawnInChannel(repo, guildId, interaction.channelId, kind);
     const ttlSec = Math.max(30, Math.round((spawn.expiresAt.getTime() - Date.now()) / 1000));
-    await respond(interaction, buildSpawnEmbedAndRow(template, ttlSec, interaction.channelId, `${kind} Drop`));
+    await respond(interaction, await buildSpawnPayloadAsync(template, ttlSec, interaction.channelId, `${kind} Drop`));
     return;
   }
 

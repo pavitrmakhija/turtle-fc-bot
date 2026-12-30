@@ -197,7 +197,9 @@ test("Card box embeds align cleanly for spawns (masked) and inspect (Rank Up / T
   assert.equal(gifKeys.length, 180);
   for (const k of gifKeys) {
     assert.ok(distinctPlayerIds.has(k), `Unknown player_id in GIF map: ${k}`);
-    assert.ok(SEASON_01_PLAYER_GIFS[k]!.startsWith("https://") && SEASON_01_PLAYER_GIFS[k]!.endsWith(".gif"));
+    const u = SEASON_01_PLAYER_GIFS[k]!;
+    assert.ok(u.startsWith("https://media.tenor.com/") || u.startsWith("https://media.giphy.com/"), `Unexpected host for ${k}: ${u}`);
+    assert.ok(!u.includes("AAAAd/") && u.endsWith(".gif"), `Unexpected suffix for ${k}: ${u}`);
   }
   const baresi = catalog.find((t) => t.id === "2026_icon_franco_baresi")!;
   const baresiFallback = buildCardBoxEmbed(baresi, undefined, { isSpawn: true, ttlSec: 300 }).toJSON();
